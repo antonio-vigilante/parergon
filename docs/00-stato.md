@@ -2,14 +2,15 @@
 
 Ultimo aggiornamento: **05/12/2026**.
 
-**05/12/2026: indice personale separato dai temi** (non ancora pubblicato, voce
-«Unreleased» del CHANGELOG). L'indice personale si costruisce selezionando il testo
+**05/12/2026: indice personale separato dai temi** (versione **1.1.0**, tag `v1.1.0`). L'indice personale si costruisce selezionando il testo
 (pulsante *Indice personale*); i `#temi` danno l'**indice tematico**; `# Titolo` non esiste
 più. Vedi `03-decisioni.md` e `06-fase5.md`. Tutti i test passano, epubcheck 11/11.
 Aggiunto anche *Aggiorna la copia* (dalla copia apre l'originale e la ricrea) e la pulizia
 delle annotazioni rimaste nella copia sostituita. Dopo la prova sul Kindle: le voci
 dell'indice aggiunte nella copia vanno nell'originale e si ritrovano alla sua apertura
-(vedi `03-decisioni.md`, «Voci dell'indice aggiunte nella copia»).
+(vedi `03-decisioni.md`, «Voci dell'indice aggiunte nella copia»). **Verificato sul Kindle
+il 05/12/2026** con «Experiments in Mystical Atheism»: la voce aggiunta nella copia entra
+nell'originale e compare nella copia aggiornata.
 **Da provare sul Kindle:** copiare `parergon.koplugin` e verificare il pulsante nel menu
 della selezione, l'elenco con *Vai*, una copia con i due indici e *Aggiorna la copia*
 partendo dalla copia aperta.

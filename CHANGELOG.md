@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.0 — 2026-12-05
 
 - **Personal index, separate from themes.** Select a passage and choose *Personal index*
   to add it, with a title, to a table of contents of your own. Entries are listed in
@@ -14,7 +14,7 @@
   copy again with the saved choices. When a copy is replaced, the annotations made on the
   old copy are deleted (after a warning), because their positions no longer match.
 - Personal index entries added while reading a copy are saved in the original book and
-  appear in the copy at the next update (before, they were lost when the copy was updated).
+  appear in the copy at the next update.
 - A note line `# Title` no longer gives an index entry its title: it is an ordinary line
   of the comment, without the hash sign.
 

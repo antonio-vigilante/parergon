@@ -4,311 +4,351 @@ msgid ""
 msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 
-#: main.lua:74
+#: main.lua:80
 msgid "Parergon: write annotations into the book"
 msgstr ""
 
-#: main.lua:82
+#: main.lua:88
 msgid "Parergon works only with EPUB books."
 msgstr ""
 
-#: main.lua:114
-msgid "As in KOReader"
-msgstr ""
-
-#: main.lua:115
-msgid "Highlight (background)"
-msgstr ""
-
-#: main.lua:116
-msgid "Solid underline"
-msgstr ""
-
-#: main.lua:117
-msgid "Dashed underline"
-msgstr ""
-
-#: main.lua:118
-msgid "Wavy underline"
-msgstr ""
-
-#: main.lua:125
-msgid "Red"
-msgstr ""
-
-#: main.lua:125
-msgid "Orange"
-msgstr ""
-
-#: main.lua:125
-msgid "Yellow"
-msgstr ""
-
-#: main.lua:125
-msgid "Green"
-msgstr ""
-
-#: main.lua:126
-msgid "Olive"
-msgstr ""
-
-#: main.lua:126
-msgid "Cyan"
-msgstr ""
-
-#: main.lua:126
-msgid "Blue"
-msgstr ""
-
-#: main.lua:126
-msgid "Purple"
-msgstr ""
-
-#: main.lua:126
-msgid "Gray"
-msgstr ""
-
-#: main.lua:139
-msgid "Use the general setting"
-msgstr ""
-
-#: main.lua:163
-msgid "general setting"
-msgstr ""
-
-#: main.lua:190
-msgid "Keep KOReader colors"
-msgstr ""
-
-#: main.lua:191
-msgid "Uniform gray (black and white screens)"
-msgstr ""
-
-#: main.lua:206
-msgid "On the line, larger [1]"
-msgstr ""
-
-#: main.lua:207
-msgid "Superscript [1]"
-msgstr ""
-
-#: main.lua:215
-msgid "Automatic (same as KOReader)"
-msgstr ""
-
-#: main.lua:245
-msgid "Create consolidated copy…"
-msgstr ""
-
-#: main.lua:250
-msgid "Analyze annotations (changes nothing)"
-msgstr ""
-
-#: main.lua:257
-msgid "Highlight style: %s"
-msgstr ""
-
-#: main.lua:262
-msgid "Style by color"
-msgstr ""
-
-#: main.lua:266
-msgid "Colors"
-msgstr ""
-
-#: main.lua:270
-msgid "Pop-up note reference"
-msgstr ""
-
-#: main.lua:275
-msgid "Language"
-msgstr ""
-
-#: main.lua:301 parergon/zip.lua:97
-msgid "entry not found: %s"
-msgstr ""
-
-#: main.lua:319
-msgid "cannot decompress %s"
-msgstr ""
-
-#: main.lua:370
-msgid "This KOReader version is not supported: version 2024.07 or later is required."
-msgstr ""
-
-#: main.lua:391
-msgid "Cannot read the EPUB: %s"
-msgstr ""
-
-#: main.lua:400
-msgid "Invalid EPUB: %s"
-msgstr ""
-
-#: main.lua:405
-msgid "Analyzing annotations…"
-msgstr ""
-
-#: main.lua:412
-msgid "Unexpected error during the analysis:"
-msgstr ""
-
-#: main.lua:415
-msgid "Report saved to: %s"
-msgstr ""
-
-#: main.lua:417
-msgid "Parergon — annotation analysis"
-msgstr ""
-
-#: main.lua:471
-msgid "This book has no highlights to write into the text."
-msgstr ""
-
-#: main.lua:476
-msgid "This book is already an annotated copy made by Parergon.\n\nTo update it, annotate the original book and create the copy again from the original: the new copy will replace this one."
-msgstr ""
-
-#: main.lua:477
-msgid "Continue anyway"
-msgstr ""
-
-#: main.lua:512
-msgid "Your name, for the reading note"
-msgstr ""
-
-#: main.lua:515 main.lua:536 main.lua:624
-msgid "Cancel"
-msgstr ""
-
-#: main.lua:516 main.lua:542
-msgid "OK"
-msgstr ""
-
-#: main.lua:530
-msgid "Read and annotated by %s %s"
-msgstr ""
-
-#: main.lua:533 main.lua:615
-msgid "Reading note on the title page"
-msgstr ""
-
-#: main.lua:537
-msgid "Change name"
-msgstr ""
-
-#: main.lua:559 main.lua:698
-msgid "annotated"
-msgstr ""
-
-#: main.lua:576
-msgid "Highlights in the text"
-msgstr ""
-
-#: main.lua:578 parergon/copia.lua:387 parergon/copia.lua:396
-msgid "Reader's notes"
-msgstr ""
-
-#: main.lua:584
-msgid "In the text, in brackets"
-msgstr ""
-
-#: main.lua:586
-msgid "Pop-up, with a reference [1]"
-msgstr ""
-
-#: main.lua:590
-msgid "Notes in italics"
-msgstr ""
-
-#: main.lua:595 parergon/copia.lua:362
+#: main.lua:136 main.lua:237 main.lua:246 main.lua:441 parergon/copia.lua:404
 msgid "Personal index"
 msgstr ""
 
-#: main.lua:599
-msgid "All"
+#: main.lua:172 main.lua:720 main.lua:741 main.lua:829
+msgid "Cancel"
 msgstr ""
 
-#: main.lua:601
-msgid "With a #theme"
+#: main.lua:175 main.lua:276
+msgid "Remove"
+msgstr ""
+
+#: main.lua:183
+msgid "Save"
+msgstr ""
+
+#: main.lua:183
+msgid "Add"
+msgstr ""
+
+#: main.lua:198
+msgid "Added to the personal index."
+msgstr ""
+
+#: main.lua:204
+msgid "Personal index entry"
+msgstr ""
+
+#: main.lua:204
+msgid "Add to the personal index"
+msgstr ""
+
+#: main.lua:207
+msgid "Title of the entry"
+msgstr ""
+
+#: main.lua:219
+msgid "The personal index is empty.\n\nTo add a passage, select it and choose «Personal index»."
+msgstr ""
+
+#: main.lua:260
+msgid "Go to"
+msgstr ""
+
+#: main.lua:272
+msgid "Edit title"
+msgstr ""
+
+#: main.lua:308
+msgid "As in KOReader"
+msgstr ""
+
+#: main.lua:309
+msgid "Highlight (background)"
+msgstr ""
+
+#: main.lua:310
+msgid "Solid underline"
+msgstr ""
+
+#: main.lua:311
+msgid "Dashed underline"
+msgstr ""
+
+#: main.lua:312
+msgid "Wavy underline"
+msgstr ""
+
+#: main.lua:319
+msgid "Red"
+msgstr ""
+
+#: main.lua:319
+msgid "Orange"
+msgstr ""
+
+#: main.lua:319
+msgid "Yellow"
+msgstr ""
+
+#: main.lua:319
+msgid "Green"
+msgstr ""
+
+#: main.lua:320
+msgid "Olive"
+msgstr ""
+
+#: main.lua:320
+msgid "Cyan"
+msgstr ""
+
+#: main.lua:320
+msgid "Blue"
+msgstr ""
+
+#: main.lua:320
+msgid "Purple"
+msgstr ""
+
+#: main.lua:320
+msgid "Gray"
+msgstr ""
+
+#: main.lua:333
+msgid "Use the general setting"
+msgstr ""
+
+#: main.lua:357
+msgid "general setting"
+msgstr ""
+
+#: main.lua:384
+msgid "Keep KOReader colors"
+msgstr ""
+
+#: main.lua:385
+msgid "Uniform gray (black and white screens)"
+msgstr ""
+
+#: main.lua:400
+msgid "On the line, larger [1]"
+msgstr ""
+
+#: main.lua:401
+msgid "Superscript [1]"
+msgstr ""
+
+#: main.lua:409
+msgid "Automatic (same as KOReader)"
+msgstr ""
+
+#: main.lua:441
+msgid "Personal index (%d)"
+msgstr ""
+
+#: main.lua:448
+msgid "Create consolidated copy…"
+msgstr ""
+
+#: main.lua:453
+msgid "Analyze annotations (changes nothing)"
+msgstr ""
+
+#: main.lua:460
+msgid "Highlight style: %s"
+msgstr ""
+
+#: main.lua:465
+msgid "Style by color"
+msgstr ""
+
+#: main.lua:469
+msgid "Colors"
+msgstr ""
+
+#: main.lua:473
+msgid "Pop-up note reference"
+msgstr ""
+
+#: main.lua:478
+msgid "Language"
+msgstr ""
+
+#: main.lua:504 parergon/zip.lua:97
+msgid "entry not found: %s"
+msgstr ""
+
+#: main.lua:522
+msgid "cannot decompress %s"
+msgstr ""
+
+#: main.lua:573
+msgid "This KOReader version is not supported: version 2024.07 or later is required."
+msgstr ""
+
+#: main.lua:594
+msgid "Cannot read the EPUB: %s"
 msgstr ""
 
 #: main.lua:603
-msgid "With a note"
+msgid "Invalid EPUB: %s"
 msgstr ""
 
-#: main.lua:607
-msgid "Themes A–Z"
+#: main.lua:608
+msgid "Analyzing annotations…"
 msgstr ""
 
-#: main.lua:609
-msgid "Themes in book order"
-msgstr ""
-
-#: main.lua:612
-msgid "Sub-themes in the table of contents"
+#: main.lua:615
+msgid "Unexpected error during the analysis:"
 msgstr ""
 
 #: main.lua:618
-msgid "All annotations"
+msgid "Report saved to: %s"
 msgstr ""
 
 #: main.lua:620
+msgid "Parergon — annotation analysis"
+msgstr ""
+
+#: main.lua:674
+msgid "This book has no highlights and no personal index entries to write into the copy."
+msgstr ""
+
+#: main.lua:679
+msgid "This book is already an annotated copy made by Parergon.\n\nTo update it, annotate the original book and create the copy again from the original: the new copy will replace this one."
+msgstr ""
+
+#: main.lua:680
+msgid "Continue anyway"
+msgstr ""
+
+#: main.lua:717
+msgid "Your name, for the reading note"
+msgstr ""
+
+#: main.lua:721 main.lua:747
+msgid "OK"
+msgstr ""
+
+#: main.lua:735
+msgid "Read and annotated by %s %s"
+msgstr ""
+
+#: main.lua:738 main.lua:820
+msgid "Reading note on the title page"
+msgstr ""
+
+#: main.lua:742
+msgid "Change name"
+msgstr ""
+
+#: main.lua:764 main.lua:904
+msgid "annotated"
+msgstr ""
+
+#: main.lua:785
+msgid "Highlights in the text"
+msgstr ""
+
+#: main.lua:787 parergon/copia.lua:455 parergon/copia.lua:464
+msgid "Reader's notes"
+msgstr ""
+
+#: main.lua:793
+msgid "In the text, in brackets"
+msgstr ""
+
+#: main.lua:795
+msgid "Pop-up, with a reference [1]"
+msgstr ""
+
+#: main.lua:799
+msgid "Notes in italics"
+msgstr ""
+
+#: main.lua:804
+msgid "Personal index (entries: %d)"
+msgstr ""
+
+#: main.lua:807
+msgid "Thematic index (annotations with a #theme: %d)"
+msgstr ""
+
+#: main.lua:812
+msgid "Themes A–Z"
+msgstr ""
+
+#: main.lua:814
+msgid "Themes in book order"
+msgstr ""
+
+#: main.lua:817
+msgid "Sub-themes in the table of contents"
+msgstr ""
+
+#: main.lua:823
+msgid "All annotations"
+msgstr ""
+
+#: main.lua:825
 msgid "Only with a note"
 msgstr ""
 
-#: main.lua:625
+#: main.lua:830
 msgid "Create"
 msgstr ""
 
-#: main.lua:640
+#: main.lua:845
 msgid "Parergon will create a new book:\n%s\n\nHighlights in this book: %d (with a note: %d).\nThe original book and its annotations will not be modified."
 msgstr ""
 
-#: main.lua:653
+#: main.lua:858
 msgid "A consolidated copy already exists:\n\n%s\n\nReplace it?"
 msgstr ""
 
-#: main.lua:656
+#: main.lua:861
 msgid "Warning: the existing copy has %d annotations made directly on it. They are not part of the original and will not be kept in the new copy."
 msgstr ""
 
-#: main.lua:660
+#: main.lua:865
 msgid "Replace"
 msgstr ""
 
-#: main.lua:667
+#: main.lua:872
 msgid "Copy: %s"
 msgstr ""
 
-#: main.lua:670
+#: main.lua:875
 msgid "Skipped highlights:"
 msgstr ""
 
-#: main.lua:683
+#: main.lua:888
 msgid "Creating the consolidated copy…"
 msgstr ""
 
-#: main.lua:708
+#: main.lua:914
 msgid "The consolidated copy was not created:\n%s"
 msgstr ""
 
-#: main.lua:714
+#: main.lua:920
 msgid "Open the consolidated copy now?"
 msgstr ""
 
-#: main.lua:715
+#: main.lua:921
 msgid "Open"
 msgstr ""
 
-#: main.lua:716
+#: main.lua:922
 msgid "Close"
 msgstr ""
 
-#: main.lua:719
+#: main.lua:925
 msgid "Details"
 msgstr ""
 
-#: main.lua:721
+#: main.lua:927
 msgid "Parergon — consolidated copy"
 msgstr ""
 
@@ -324,139 +364,151 @@ msgstr ""
 msgid "file %s cannot be read or parsed"
 msgstr ""
 
-#: parergon/analisi.lua:88
+#: parergon/analisi.lua:102
 msgid "Highlights analyzed: %d"
 msgstr ""
 
-#: parergon/analisi.lua:89
+#: parergon/analisi.lua:103
 msgid "Certain matches: %d"
 msgstr ""
 
-#: parergon/analisi.lua:90 parergon/copia.lua:586
+#: parergon/analisi.lua:104 parergon/copia.lua:657
 msgid "Skipped: %d"
 msgstr ""
 
-#: parergon/analisi.lua:91
+#: parergon/analisi.lua:105
 msgid "Book DOM version: %s · files in spine: %d · OPF: %s"
 msgstr ""
 
-#: parergon/analisi.lua:100
+#: parergon/analisi.lua:114
 msgid "Passage: «%s»"
 msgstr ""
 
-#: parergon/analisi.lua:103
+#: parergon/analisi.lua:117
 msgid "Note: %s"
 msgstr ""
 
-#: parergon/analisi.lua:105
+#: parergon/analisi.lua:119
 msgid "Style: %s"
 msgstr ""
 
-#: parergon/analisi.lua:107
+#: parergon/analisi.lua:121
 msgid "%s, line %d, %s"
 msgstr ""
 
-#: parergon/analisi.lua:108
+#: parergon/analisi.lua:122
 msgid "%d segment(s), bytes %d–%d · %s"
 msgstr ""
 
-#: parergon/analisi.lua:112
+#: parergon/analisi.lua:126
 msgid "SKIPPED: %s"
 msgstr ""
 
-#: parergon/analisi.lua:113
+#: parergon/analisi.lua:127
 msgid "file: %s"
 msgstr ""
 
-#: parergon/copia.lua:83
+#: parergon/copia.lua:84
 msgid "the mimetype file is not the first, uncompressed entry"
 msgstr ""
 
-#: parergon/copia.lua:86
+#: parergon/copia.lua:87
 msgid "invalid mimetype content"
 msgstr ""
 
-#: parergon/copia.lua:89
+#: parergon/copia.lua:90
 msgid "unexpected number of entries: %d instead of %d"
 msgstr ""
 
-#: parergon/copia.lua:95
+#: parergon/copia.lua:96
 msgid "the mimetype entry has an extra field"
 msgstr ""
 
-#: parergon/copia.lua:98
+#: parergon/copia.lua:99
 msgid "wrong checksum for %s"
 msgstr ""
 
-#: parergon/copia.lua:130
+#: parergon/copia.lua:136
 msgid "the copy cannot have the same name as the original"
 msgstr ""
 
-#: parergon/copia.lua:165
+#: parergon/copia.lua:172
 msgid "page bookmark: notes without a highlighted passage are not supported yet"
 msgstr ""
 
-#: parergon/copia.lua:189
+#: parergon/copia.lua:197 parergon/copia.lua:219
 msgid "the file is encrypted"
 msgstr ""
 
-#: parergon/copia.lua:337
+#: parergon/copia.lua:218 parergon/copia.lua:376
+msgid "personal index entry: %s"
+msgstr ""
+
+#: parergon/copia.lua:372
 msgid "the file could not be modified safely (%s)"
 msgstr ""
 
-#: parergon/copia.lua:504
+#: parergon/copia.lua:430
+msgid "Thematic index"
+msgstr ""
+
+#: parergon/copia.lua:572
 msgid "the OPF file could not be modified safely (%s)"
 msgstr ""
 
-#: parergon/copia.lua:511
+#: parergon/copia.lua:579
 msgid "the modified OPF file cannot be read back"
 msgstr ""
 
-#: parergon/copia.lua:516
+#: parergon/copia.lua:584
 msgid "cannot create the copy: %s"
 msgstr ""
 
-#: parergon/copia.lua:542
+#: parergon/copia.lua:610
 msgid "error while writing the copy: %s"
 msgstr ""
 
-#: parergon/copia.lua:548
+#: parergon/copia.lua:616
 msgid "the copy failed verification: %s"
 msgstr ""
 
-#: parergon/copia.lua:560
+#: parergon/copia.lua:628
 msgid "cannot rename the copy: %s"
 msgstr ""
 
-#: parergon/copia.lua:568
+#: parergon/copia.lua:636
 msgid "Highlights written into the copy: %d"
 msgstr ""
 
-#: parergon/copia.lua:569
+#: parergon/copia.lua:637
 msgid "Pop-up notes (with a page of reader's notes): %d"
 msgstr ""
 
-#: parergon/copia.lua:570
+#: parergon/copia.lua:638
 msgid "Notes written into the text: %d"
 msgstr ""
 
-#: parergon/copia.lua:573
+#: parergon/copia.lua:641
 msgid "Highlights inside another one (note and themes kept): %d"
 msgstr ""
 
-#: parergon/copia.lua:576
-msgid "Personal index: %d entries in %d groups"
+#: parergon/copia.lua:644
+msgid "Personal index entries: %d"
 msgstr ""
 
-#: parergon/copia.lua:580
+#: parergon/copia.lua:647
+msgid "Thematic index: annotations %d, themes %d"
+msgstr ""
+
+#: parergon/copia.lua:651
 msgid "Reading note: added to the title page"
 msgstr ""
 
-#: parergon/copia.lua:581
+#: parergon/copia.lua:652
 msgid "Reading note: on a new page (title page not identified with certainty)"
 msgstr ""
 
-#: parergon/copia.lua:584
+#: parergon/copia.lua:655
 msgid "Not included (no note): %d"
 msgstr ""
 
@@ -562,14 +614,6 @@ msgstr ""
 
 #: parergon/epub.lua:130
 msgid "the OPF file has no spine"
-msgstr ""
-
-#: parergon/indice.lua:142
-msgid "Other annotations"
-msgstr ""
-
-#: parergon/indice.lua:148
-msgid "Untitled chapter"
 msgstr ""
 
 #: parergon/pacchetto.lua:259

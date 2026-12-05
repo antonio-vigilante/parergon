@@ -36,10 +36,12 @@ end
   annotazioni  — lista delle annotazioni di KOReader
   versione_dom — cre_dom_version del libro (nil = recente)
   prefisso     — function(xp_analizzato, ann) → testo prima di pos0, oppure nil
+  voci_indice  — facoltativo: voci dell'indice personale (voci.lua), cercate come i passi
 @return {
   libro, frammenti,
   esiti = { { ann, indice, voce (file), esito (vedi corrisp.trova) } },
-  trovate, saltate
+  esiti_indice = { { ann (la voce dell'indice), indice, voce, esito } },
+  trovate, saltate (solo le annotazioni)
 } oppure nil e messaggio
 ]]
 function M.analizza(p)
@@ -56,9 +58,7 @@ function M.analizza(p)
         return cache[voce.percorso] or nil
     end
 
-    local esiti, trovate, saltate = {}, 0, 0
-    for __, el in ipairs(M.sottolineature(p.annotazioni)) do
-        local a = el.ann
+    local function cerca(a)
         local x0 = xpointer.analizza(a.pos0)
         local voce = x0 and frammenti[x0.frammento]
         local esito
@@ -75,10 +75,24 @@ function M.analizza(p)
                 esito = corrisp.trova(d, a, { prefisso = pref })
             end
         end
-        if esito.ok then trovate = trovate + 1 else saltate = saltate + 1 end
-        esiti[#esiti + 1] = { ann = a, indice = el.indice, voce = voce, esito = esito }
+        return voce, esito
     end
-    return { libro = libro, frammenti = frammenti, esiti = esiti, trovate = trovate, saltate = saltate }
+
+    local esiti, trovate, saltate = {}, 0, 0
+    for __, el in ipairs(M.sottolineature(p.annotazioni)) do
+        local voce, esito = cerca(el.ann)
+        if esito.ok then trovate = trovate + 1 else saltate = saltate + 1 end
+        esiti[#esiti + 1] = { ann = el.ann, indice = el.indice, voce = voce, esito = esito }
+    end
+    local esiti_indice = {}
+    for i, v in ipairs(p.voci_indice or {}) do
+        if type(v.pos0) == "string" and type(v.pos1) == "string" then
+            local voce, esito = cerca(v)
+            esiti_indice[#esiti_indice + 1] = { ann = v, indice = i, voce = voce, esito = esito }
+        end
+    end
+    return { libro = libro, frammenti = frammenti, esiti = esiti, esiti_indice = esiti_indice,
+        trovate = trovate, saltate = saltate }
 end
 
 --- Rapporto testuale dell'analisi, adatto a un TextViewer.

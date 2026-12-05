@@ -68,13 +68,13 @@ sezione("note.lua")
 do
     local n = note.analizza({ note = "  Una nota semplice.  " })
     uguale(n.corpo, "Una nota semplice.", "nota semplice, spazi tolti")
-    uguale(n.titolo, nil, "senza titolo")
+    -- dalla versione 1.1 «# Titolo» non dà più il titolo della voce: è un commento
     n = note.analizza({ note = "# Il tema del viaggio\nL'autore riprende il capitolo 1." })
-    uguale(n.titolo, "Il tema del viaggio", "titolo con #")
-    uguale(n.corpo, "L'autore riprende il capitolo 1.", "corpo dopo il titolo")
+    uguale(n.corpo, "Il tema del viaggio\nL'autore riprende il capitolo 1.", "«# Testo»: commento, senza cancelletto")
     n = note.analizza({ note = "## Solo titolo" })
-    uguale(n.titolo, "Solo titolo", "titolo con ##")
-    uguale(n.corpo, "", "nota fatta solo del titolo: nessun corpo")
+    uguale(n.corpo, "Solo titolo", "«## Testo»: commento")
+    n = note.analizza({ note = "#\nDopo il cancelletto" })
+    uguale(n.corpo, "Dopo il cancelletto", "«#» isolato: sparisce")
     verifica(note.analizza({ note = "   \n  " }).vuota, "nota di soli spazi = vuota")
     verifica(note.analizza({}).vuota, "nessuna nota = vuota")
     n = note.analizza({ note = "<p>Prima <b>riga</b></p><p>Seconda &amp; ultima</p>", note_format = "html" })
@@ -93,7 +93,6 @@ do
     local n = note.analizza({ note = "#Costituzione" })
     uguale(table.concat(n.temi, ","), "Costituzione", "nota fatta solo di un tema")
     uguale(n.corpo, "", "  nessun testo da inserire nel libro")
-    uguale(n.titolo, nil, "  un tema non è un titolo")
     verifica(not n.vuota, "  la nota non è vuota (ha un tema)")
     -- formato scritto dalla patch: "#tema\n" davanti alla nota esistente
     n = note.analizza({ note = "#viaggi/mare\n#digitale\nSicuro?" })
@@ -102,9 +101,8 @@ do
     n = note.analizza({ note = "Vedi anche #digitale, e #scuola." })
     uguale(n.corpo, "Vedi anche, e.", "tema in mezzo alla frase: tolto dal testo")
     n = note.analizza({ note = "# Il tema del viaggio\n#viaggi\nRitorna nel capitolo 3." })
-    uguale(n.titolo, "Il tema del viaggio", "titolo con spazio dopo #")
-    uguale(table.concat(n.temi, ","), "viaggi", "  e tema")
-    uguale(n.corpo, "Ritorna nel capitolo 3.", "  e commento")
+    uguale(table.concat(n.temi, ","), "viaggi", "«# Testo» e tema: il tema c'è")
+    uguale(n.corpo, "Il tema del viaggio\n\nRitorna nel capitolo 3.", "  e il commento comprende la riga «# Testo»")
     n = note.analizza({ note = "#a #a #b" })
     uguale(table.concat(n.temi, ","), "a,b", "temi senza doppioni")
     -- nota reale: asterisco finale per errore di battitura
@@ -172,7 +170,7 @@ do
     -- titolo distinto, per riconoscerlo sul dispositivo fra gli altri file di prova
     local r, leggi, dest = crea(base, nil, "Note di prova (annotated).epub", " — note di prova")
     uguale(r.evidenziazioni, 6, "evidenziazioni scritte")
-    uguale(r.note, 4, "note scritte (il solo titolo # non va nel testo)")
+    uguale(r.note, 5, "note scritte (anche quelle con «# Testo»)")
     uguale(#r.saltate, 2, "saltate: il segnalibro e il passo inesistente")
     local codici = {}
     for __, s in ipairs(r.saltate) do codici[s.codice] = true end
@@ -180,10 +178,10 @@ do
     local cap1 = leggi("OEBPS/testo/cap1.xhtml")
     verifica(cap1:find('oscura</span> <span class="parergon-note">[Inizio celebre]</span>.', 1, true),
         "nota subito dopo il passo, prima del punto")
-    verifica(cap1:find('della vita</span> <span class="parergon-note">[Ritorna nel capitolo 3.]</span>', 1, true),
-        "con il titolo #: nel testo va solo il corpo")
-    verifica(not cap1:find("Il tema del viaggio", 1, true), "il titolo # non compare nel testo")
-    verifica(cap1:find('Gertrude Stein</span>.</p>', 1, true), "nota fatta solo di titolo: nessuna nota nel testo")
+    verifica(cap1:find('della vita</span> <span class="parergon-note">[Il tema del viaggio<br/>Ritorna nel capitolo 3.]</span>', 1, true),
+        "«# Testo»: nel testo va anche quella riga, senza cancelletto")
+    verifica(cap1:find('Gertrude Stein</span> <span class="parergon-note">[Solo un titolo]</span>.</p>', 1, true),
+        "nota fatta solo di «# Testo»: nel testo, senza cancelletto")
     verifica(cap1:find('[Prima riga della nota<br/>seconda riga &lt; &amp; &gt;]', 1, true),
         "nota su due righe, caratteri speciali protetti")
     local cap2 = leggi("OEBPS/testo/cap2.xhtml")
@@ -210,7 +208,7 @@ do
     -- solo le note, senza evidenziazioni
     local r, leggi, dest = crea(base, { evidenziazioni = false })
     uguale(r.evidenziazioni, 0, "nessuna evidenziazione")
-    uguale(r.note, 4, "le note ci sono")
+    uguale(r.note, 5, "le note ci sono")
     local cap1 = leggi("OEBPS/testo/cap1.xhtml")
     verifica(not cap1:find("parergon-hl", 1, true) and not cap1:find("parergon-ul", 1, true),
         "nessuno span di evidenziazione")
@@ -257,13 +255,13 @@ for __, var in ipairs({ { "apice", "Note a comparsa (annotated).epub", " — not
     if r then
         local arch = assert(zip.apri(dest))
         local leggi = function(n) return zip.leggiNonCompresso(arch, n) end
-        uguale(r.note, 4, "  quattro note a comparsa")
+        uguale(r.note, 5, "  cinque note a comparsa")
         local cap1 = leggi("OEBPS/testo/cap1.xhtml")
         verifica(cap1:find('oscura</span><a class="parergon-noteref" id="parergon-r-1" href="../parergon-notes.xhtml#parergon-n-1" epub:type="noteref" role="doc-noteref">[1]</a>.', 1, true),
             "  richiamo [1] subito dopo il passo, con epub:type e role")
         verifica(not cap1:find("parergon-note\"", 1, true), "  nessuna nota tra parentesi nel testo")
         local cap2 = leggi("OEBPS/testo/cap2.xhtml")
-        verifica(cap2:find('a piè di</span><a class="parergon-noteref" id="parergon-r-4"', 1, true),
+        verifica(cap2:find('a piè di</span><a class="parergon-noteref" id="parergon-r-5"', 1, true),
             "  numerazione continua fra i capitoli")
         local pagina = leggi("OEBPS/parergon-notes.xhtml")
         verifica(pagina, "  pagina «Note del lettore» presente")
@@ -322,18 +320,21 @@ do
     local r = assert(copia.crea{
         originale = "test/libro-prova-epub2.epub", lettore = lettoreCartella("test/libro-prova-epub2"),
         annotazioni = ann, destinazione = dest, suffisso = " — note a comparsa, EPUB 2",
-        opzioni = { note_modo = "comparsa", indice = true, indice_toc_sottotemi = true,
+        opzioni = { note_modo = "comparsa", indice = true, temi = true, temi_toc_sottotemi = true,
                     frase_lettore = "Letto da Prova nel novembre 2026" },
+        voci_indice = { { pos0 = ann[1].pos0, pos1 = ann[1].pos1, text = ann[1].text, title = "Inizio" } },
     })
     i18n.configura{ modo = "en" }
-    uguale(r.note, 4, "quattro note a comparsa (come in EPUB 3)")
+    uguale(r.note, 5, "cinque note a comparsa (come in EPUB 3)")
     local arch = assert(zip.apri(dest))
     local function leggi(n) return zip.leggiNonCompresso(arch, n) end
     local cap1 = leggi("OEBPS/testo/cap1.xhtml")
     verifica(cap1:find('<a class="parergon-noteref" id="parergon-r-1" href="../parergon-notes.xhtml#parergon-n-1">[1]</a>', 1, true),
         "richiamo senza epub:type né role")
     verifica(not cap1:find("xmlns:epub", 1, true), "nessun prefisso epub aggiunto al capitolo")
-    for __, n in ipairs({ "OEBPS/parergon-notes.xhtml", "OEBPS/parergon-index.xhtml" }) do
+    uguale(r.indice, 1, "una voce nell'indice personale")
+    verifica(r.temi_voci and r.temi_voci > 0, "indice tematico presente")
+    for __, n in ipairs({ "OEBPS/parergon-notes.xhtml", "OEBPS/parergon-index.xhtml", "OEBPS/parergon-themes.xhtml" }) do
         local s = leggi(n)
         verifica(s:find('<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.1//EN"', 1, true), n .. ": DOCTYPE XHTML 1.1")
         verifica(not s:find("<section", 1, true) and not s:find("epub:", 1, true) and not s:find("role=", 1, true)

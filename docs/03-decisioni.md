@@ -117,3 +117,28 @@ nomi leggibili; copie valide per epubcheck. Due regole sono nate da questa prova
   l'utente). Un `*` in fondo a un tema non fa parte del nome e, a differenza della
   punteggiatura, non resta nel testo (`note.separaPunteggiatura`).
 
+## Indice personale separato dai temi (05/12/2026)
+L'utente trovava poco chiara la sovrapposizione fra voci d'indice (`# Titolo`) e temi
+(`#tema`). Decisione: sono due cose distinte.
+- **Indice tematico** (come un indice analitico): i `#temi` delle note individuano
+  l'argomento di un passo. Contiene **solo** le annotazioni con un tema; spariscono «Altre
+  annotazioni», il raggruppamento per capitolo e la scelta Tutte / Con un #tema / Con una
+  nota. Restano l'ordine dei temi (A–Z o del libro) e i sotto-temi nella TOC. Pagina
+  `parergon-themes.xhtml`, ramo «Indice tematico» nella TOC.
+- **Indice personale** (come il sommario del libro): i punti salienti scelti dal lettore.
+  Si aggiunge **selezionando il testo** e toccando *Indice personale* nel menu della
+  selezione (pulsante `04_parergon_index`, subito dopo «Aggiungi nota»); si dà un titolo
+  (proposto: le prime 8 parole). **Non evidenzia** il passo. Le voci stanno nel sidecar
+  (`parergon_index`: `pos0`, `pos1`, `text`, `title`, `chapter`, `datetime`), non fra le
+  annotazioni di KOReader. Elenco in *Strumenti → Parergon → Indice personale*: vai,
+  modifica il titolo, rimuovi. Riselezionando lo stesso passo si modifica la voce.
+- **`# Titolo` non esiste più.** La riga resta nel commento, senza il cancelletto (è un
+  titolo Markdown). Il cancelletto ha un solo significato: il tema.
+- **TOC dell'indice personale.** Le voci portano alla loro riga nella pagina
+  `parergon-index.xhtml` (`#parergon-v-N`), e il titolo nella pagina porta al passo
+  (àncora vuota `parergon-i-N`). Un link diretto al passo fa tornare indietro la TOC:
+  epubcheck dà NAV-011 e KOReader, che presume una TOC in ordine di pagina, «ripara» le
+  voci spostandole (`ReaderToc:validateAndFixToc`), quindi porterebbero nel posto sbagliato.
+- **Opzioni ricordate.** `indice` ora è l'indice personale; `temi`, `temi_ordine`,
+  `temi_toc_sottotemi` l'indice tematico. Le vecchie `indice_ordine` e
+  `indice_toc_sottotemi` vengono riprese una volta; `indice_criterio` si scarta.

@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+- **Personal index, separate from themes.** Select a passage and choose *Personal index*
+  to add it, with a title, to a table of contents of your own. Entries are listed in
+  *Tools → Parergon → Personal index* (go to, edit title, remove) and are saved with the
+  book's settings, not as annotations. In the copy they get a page at the end of the book
+  and a branch in the table of contents.
+- **Thematic index.** The index by `#themes` is now called *Thematic index* and contains
+  only annotations with a theme ("Other annotations" and the grouping by chapter are gone,
+  and so is the choice All / With a #theme / With a note).
+- A note line `# Title` no longer gives an index entry its title: it is an ordinary line
+  of the comment, without the hash sign.
+
 ## 1.0.0 — 2026-11-23
 
 First public release.

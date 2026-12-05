@@ -1,6 +1,13 @@
 # Parergon — stato del progetto
 
-Ultimo aggiornamento: **23/11/2026**.
+Ultimo aggiornamento: **05/12/2026**.
+
+**05/12/2026: indice personale separato dai temi** (non ancora pubblicato, voce
+«Unreleased» del CHANGELOG). L'indice personale si costruisce selezionando il testo
+(pulsante *Indice personale*); i `#temi` danno l'**indice tematico**; `# Titolo` non esiste
+più. Vedi `03-decisioni.md` e `06-fase5.md`. Tutti i test passano, epubcheck 11/11.
+**Da provare sul Kindle:** copiare `parergon.koplugin` e verificare il pulsante nel menu
+della selezione, l'elenco con *Vai*, e una copia con i due indici.
 
 **23/11/2026: il plugin è stato rinominato da Marginalia a Parergon**, perché il nome era già
 usato da due plugin KOReader. Sono cambiati la cartella `parergon.koplugin`, le impostazioni
@@ -16,7 +23,7 @@ passano. **Sul Kindle** va tolto `D:\koreader\plugins\marginalia.koplugin` e cop
 | 2 | Prototipo di analisi: annotazione → file e punto dell'XHTML | `02-prototipo.md` |
 | 3 | Copia `Titolo (annotato).epub` con evidenziazioni e sottolineature (4 forme, colori calibrati per e-ink) | `04-fase3.md` |
 | 4 | Note nel testo `[…]` (corsivo opzionale) oppure note a comparsa con richiamo `[1]` sulla riga e pagina «Note del lettore» | `05-fase4.md` |
-| 5 | Indice personale per temi (`#tema`, `#tema/sottotema`), ramo nella TOC (nav e ncx), nota di lettura nel frontespizio | `06-fase5.md` |
+| 5 | Indice per temi (`#tema`, `#tema/sottotema`), ramo nella TOC (nav e ncx), nota di lettura nel frontespizio. Dal 05/12/2026: indice tematico + indice personale dalla selezione | `06-fase5.md` |
 
 Tutte le decisioni prese sono in `03-decisioni.md`: licenza AGPL-3.0, nome Parergon,
 interfaccia in inglese con traduzione italiana, convenzione `#tema` / `# Titolo`,
@@ -27,10 +34,10 @@ suffisso «(annotato)», identificatore derivato e altre.
 python test/crea_epub.py && python test/crea_epub.py --store && python test/crea_epub2.py
 luajit test/esegui.lua           # 188 verifiche
 luajit test/esegui_fase3.lua     #  86
-luajit test/esegui_fase4.lua     # 104
-luajit test/esegui_fase5.lua     #  88
+luajit test/esegui_fase4.lua     # 103
+luajit test/esegui_fase5.lua     # 122
 luajit test/simula_koreader.lua  # interfaccia completa con finti moduli KOReader
-python tools/estrai_frasi.py --check   # traduzione italiana: 155/155
+python tools/estrai_frasi.py --check   # traduzione italiana: 166/166
 python tools/epubcheck.py <percorso di epubcheck.jar>   # 11/11 senza errori né avvisi
 ```
 Servono LuaJIT 2.1 (`luajit` nel PATH), Python 3 e, per epubcheck, Java.

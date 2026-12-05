@@ -1,12 +1,11 @@
 --[[--
-Note del lettore: pulizia, titolo per l'indice e testo da inserire nel libro.
+Note del lettore: pulizia, temi e testo da inserire nel libro.
 
-Convenzione (docs/03-decisioni.md):
-  # Titolo della voce dell'indice
-  resto della nota, che va nel testo tra parentesi quadre
-
-Se la prima riga non vuota inizia con "#", quella riga (senza "#") è il titolo
-per l'indice personale e NON va nel testo. Il resto della nota, se c'è, va nel testo.
+Convenzione (docs/03-decisioni.md): "#tema" (attaccato) assegna un tema e non va
+mai nel testo. Una riga che comincia con "# " (cancelletto e spazio), cioè un titolo
+Markdown, è un commento come gli altri: si toglie solo il cancelletto. Fino alla
+versione 1.0 quella riga dava il titolo alla voce dell'indice; ora l'indice personale
+si costruisce dalla selezione (voci.lua).
 
 Formati delle note di KOReader (campo note_format): nil = testo semplice,
 "html" oppure "md". Per html e md si conserva solo il testo.
@@ -82,12 +81,10 @@ end
 --[[--
 Analizza la nota di un'annotazione.
 
-Due usi di "#", distinti come in Markdown:
   #tema      (attaccato)   — tema dell'indice tematico; non va mai nel testo del libro
-  # Titolo   (con spazio)  — titolo della voce dell'indice personale; non va nel testo
+  # Testo    (con spazio)  — titolo Markdown: resta "Testo", come commento
 
-@return { titolo = testo o nil, temi = { "tema", ... }, corpo = testo (eventualmente ""),
-          vuota = bool }
+@return { temi = { "tema", ... }, corpo = testo (eventualmente ""), vuota = bool }
 ]]
 function M.analizza(ann)
     local n = ann.note
@@ -105,23 +102,17 @@ function M.analizza(ann)
         if nome == "" then return nil end -- "#" seguito da sola punteggiatura: lascia com'è
         return coda
     end)
-    -- righe rimaste vuote dopo aver tolto i temi
+    -- righe rimaste vuote dopo aver tolto i temi, e cancelletti dei titoli Markdown
+    -- ("# Testo" → "Testo"; un "#" isolato sparisce)
     local righe = {}
     for riga in (n .. "\n"):gmatch("(.-)\n") do
-        righe[#righe + 1] = taglia(riga)
+        riga = taglia(riga)
+        if riga:match("^#+$") then riga = "" end
+        righe[#righe + 1] = (riga:gsub("^#+%s+", ""))
     end
     n = taglia(table.concat(righe, "\n"):gsub("\n\n\n+", "\n\n"))
-    local titolo
-    local prima, resto = n:match("^([^\n]*)\n?(.*)$")
-    if prima and prima:match("^#+%s") then
-        titolo = taglia(prima:gsub("^#+", ""))
-        if titolo == "" then titolo = nil end
-        n = taglia(resto)
-    elseif prima and prima:match("^#+$") then
-        n = taglia(resto) -- "#" isolato: niente titolo
-    end
-    local vuota = n == "" and not titolo and #temi == 0
-    return { titolo = titolo, temi = temi, corpo = n, vuota = vuota }
+    local vuota = n == "" and #temi == 0
+    return { temi = temi, corpo = n, vuota = vuota }
 end
 
 --[[--

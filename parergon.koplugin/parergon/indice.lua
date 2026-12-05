@@ -1,20 +1,21 @@
 --[[--
-Indice personale: struttura per temi, pagina XHTML e rami della TOC.
+Indici aggiunti alla copia: l'indice tematico e l'indice personale.
 
-Organizzazione:
-  - per TEMI (#tema nelle note, anche annidati #genitore/figlio, come la patch
-    utente "Indice tematico"); un'annotazione con più temi compare sotto ciascuno;
-  - le annotazioni senza tema vanno in fondo, sotto "Altre annotazioni";
-  - se nessuna annotazione ha un tema, le voci si raggruppano per capitolo.
+Indice TEMATICO (come un indice analitico):
+  - le annotazioni con almeno un #tema nella nota, anche annidato #genitore/figlio
+    (come la patch utente "Indice tematico"); un'annotazione con più temi compare
+    sotto ciascuno. Le annotazioni senza tema non ci sono;
+  - titolo di una voce: la prima riga del commento, altrimenti le prime parole del passo;
+  - nella TOC compaiono i temi, che portano alla sezione corrispondente della pagina;
+    a richiesta (opzione sottotemi_toc) anche i sotto-temi diretti, un livello sotto.
+    Mai le singole voci né i livelli più profondi: con molte annotazioni la TOC
+    sarebbe ingestibile, e molte applicazioni gestiscono male i livelli profondi.
 
-Titolo di una voce: la riga "# Titolo" della nota → la prima riga del commento →
-le prime parole del passo.
-
-Nella TOC compaiono i gruppi di primo livello (temi o capitoli), che portano
-alla sezione corrispondente della pagina; a richiesta (opzione sottotemi_toc) anche
-i sotto-temi diretti, un livello sotto. Mai le singole voci né i livelli più profondi:
-con molte annotazioni la TOC sarebbe ingestibile, e molte applicazioni gestiscono
-male i livelli profondi.
+Indice PERSONALE (come il sommario di un libro): i punti salienti scelti dal lettore
+(voci.lua), ciascuno con il suo titolo, nell'ordine del libro. Nella TOC ogni voce
+porta alla sua riga nella pagina dell'indice, e da lì il titolo porta al passo. Un link
+diretto al passo farebbe tornare indietro la TOC: KOReader "ripara" le voci fuori
+ordine spostandole (ReaderToc:validateAndFixToc) ed epubcheck lo segnala (NAV-011).
 
 Modulo in Lua puro, testabile fuori dal dispositivo.
 
@@ -24,23 +25,9 @@ Licenza: GNU AGPL v3 o successiva (vedi LICENSE).
 
 local note = require("parergon/note")
 local testo = require("parergon/testo")
-local _ = require("parergon/i18n")
+local voci_mod = require("parergon/voci")
 
 local M = {}
-
---- Prime `n` parole di un testo, con "…" se tagliato.
-local function primeParole(s, n)
-    local parole = {}
-    for p in s:gmatch("%S+") do
-        parole[#parole + 1] = p
-        if #parole > n then break end
-    end
-    if #parole > n then
-        parole[n + 1] = nil
-        return table.concat(parole, " ") .. "…"
-    end
-    return table.concat(parole, " ")
-end
 
 --[[--
 Nome di un tema (o di un sotto-tema) come compare nell'indice e nella TOC: trattini e
@@ -53,42 +40,34 @@ function M.nomeVisibile(parte)
     return s
 end
 
---- Titolo della voce: "# Titolo", poi prima riga del commento, poi inizio del passo.
+--- Titolo di una voce dell'indice tematico: prima riga del commento, poi inizio del passo.
 function M.titolo(ann, analisi_nota)
     local n = analisi_nota or note.analizza(ann)
-    if n.titolo then return n.titolo end
     if n.corpo ~= "" then
         local riga = n.corpo:match("^([^\n]+)")
         local t, tronco = testo.primiCaratteri(riga, 60)
         return t .. (tronco and "…" or "")
     end
-    return primeParole(testo.normalizza(ann.text), 8)
+    return voci_mod.primeParole(testo.normalizza(ann.text), 8)
 end
 
 --[[--
-Costruisce i gruppi dell'indice.
+Costruisce i gruppi dell'indice tematico. Entrano solo le annotazioni con un tema.
 @param voci lista di { id, file, ann } nell'ordine del libro
-@param opz { criterio = "tutte" | "con_tema" | "con_nota", ordine = "alfabetico" | "posizione" }
-@return { gruppi = { {nome, figli = {...}, voci = {...}} }, per_capitolo = bool, n = numero di voci }
+@param opz { ordine = "alfabetico" | "posizione" }
+@return { gruppi = { {nome, figli = {...}, voci = {...}} }, n = numero di voci }
 ]]
 function M.costruisci(voci, opz)
     opz = opz or {}
-    local criterio = opz.criterio or "tutte"
     local scelte = {}
     for i, v in ipairs(voci) do
         local n = note.analizza(v.ann)
-        local ok = criterio == "tutte"
-            or (criterio == "con_tema" and #n.temi > 0)
-            or (criterio == "con_nota" and not n.vuota)
-        if ok then
+        if #n.temi > 0 then
             v.nota, v.posizione = n, i
             v.titolo = M.titolo(v.ann, n)
             scelte[#scelte + 1] = v
         end
     end
-
-    local con_temi = false
-    for __, v in ipairs(scelte) do if #v.nota.temi > 0 then con_temi = true break end end
 
     local radice = { figli = {}, perNome = {}, voci = {} }
     local function nodo(percorso)
@@ -110,52 +89,29 @@ function M.costruisci(voci, opz)
         return corrente
     end
 
-    local altre = {}
-    if con_temi then
-        for __, v in ipairs(scelte) do
-            if #v.nota.temi == 0 then
-                altre[#altre + 1] = v
-            else
-                for __, t in ipairs(v.nota.temi) do
-                    local nd = nodo(t)
-                    nd.voci[#nd.voci + 1] = v
-                    -- posizione della prima comparsa, propagata ai genitori
-                    local percorso = ""
-                    for parte in t:gmatch("[^/]+") do
-                        percorso = percorso == "" and parte or (percorso .. "/" .. parte)
-                        local x = nodo(percorso)
-                        if v.posizione < x.prima then x.prima = v.posizione end
-                    end
-                end
+    for __, v in ipairs(scelte) do
+        for __, t in ipairs(v.nota.temi) do
+            local nd = nodo(t)
+            nd.voci[#nd.voci + 1] = v
+            -- posizione della prima comparsa, propagata ai genitori
+            local percorso = ""
+            for parte in t:gmatch("[^/]+") do
+                percorso = percorso == "" and parte or (percorso .. "/" .. parte)
+                local x = nodo(percorso)
+                if v.posizione < x.prima then x.prima = v.posizione end
             end
-        end
-        local function ordina(lista)
-            if opz.ordine == "posizione" then
-                table.sort(lista, function(a, b) return a.prima < b.prima end)
-            else
-                table.sort(lista, function(a, b) return a.nome:lower() < b.nome:lower() end)
-            end
-            for __, x in ipairs(lista) do ordina(x.figli) end
-        end
-        ordina(radice.figli)
-        if #altre > 0 then
-            radice.figli[#radice.figli + 1] = { nome = _("Other annotations"), figli = {}, voci = altre, altre = true }
-        end
-    else
-        -- nessun tema: raggruppa per capitolo, nell'ordine del libro
-        local perCap = {}
-        for __, v in ipairs(scelte) do
-            local cap = v.ann.chapter and v.ann.chapter ~= "" and v.ann.chapter or _("Untitled chapter")
-            local g = perCap[cap]
-            if not g then
-                g = { nome = cap, figli = {}, voci = {} }
-                perCap[cap] = g
-                radice.figli[#radice.figli + 1] = g
-            end
-            g.voci[#g.voci + 1] = v
         end
     end
-    return { gruppi = radice.figli, per_capitolo = not con_temi, n = #scelte }
+    local function ordina(lista)
+        if opz.ordine == "posizione" then
+            table.sort(lista, function(a, b) return a.prima < b.prima end)
+        else
+            table.sort(lista, function(a, b) return a.nome:lower() < b.nome:lower() end)
+        end
+        for __, x in ipairs(lista) do ordina(x.figli) end
+    end
+    ordina(radice.figli)
+    return { gruppi = radice.figli, n = #scelte }
 end
 
 --- Numero di voci di un gruppo, compresi i sotto-gruppi (un'annotazione conta una volta per gruppo).
@@ -171,7 +127,7 @@ end
 M.totale = totale
 
 --[[--
-Pagina XHTML dell'indice.
+Pagina XHTML dell'indice tematico.
 @param struttura risultato di M.costruisci
 @param p { titolo, lingua, css, nome_pagina (percorso interno), relativo = function(da, a),
            sottotemi_toc = bool (anche i sotto-temi diretti nella TOC), epub2 = bool }
@@ -195,8 +151,8 @@ function M.pagina(struttura, p)
         if v.ann.chapter and v.ann.chapter ~= "" then riga = riga .. " — " .. e(v.ann.chapter) end
         righe[#righe + 1] = '      <p class="parergon-index-passage">' .. riga .. "</p>"
         local corpo = note.xhtml(v.nota.corpo, true)
-        -- il commento compare se aggiunge qualcosa al titolo
-        if corpo and not (v.nota.titolo == nil and not v.nota.corpo:find("\n") and #testo.normalizza(v.nota.corpo) <= 60) then
+        -- il commento compare se aggiunge qualcosa al titolo (che ne è la prima riga)
+        if corpo and not (not v.nota.corpo:find("\n") and #testo.normalizza(v.nota.corpo) <= 60) then
             righe[#righe + 1] = '      <p class="parergon-index-note">' .. corpo .. "</p>"
         end
         righe[#righe + 1] = "    </div>"
@@ -219,6 +175,47 @@ function M.pagina(struttura, p)
         for __, f in ipairs(g.figli) do gruppo(f, livello + 1, voce_toc) end
     end
     for __, g in ipairs(struttura.gruppi) do gruppo(g, 1) end
+    righe[#righe + 1] = "  </" .. sezione .. ">"
+    righe[#righe + 1] = "</body>"
+    righe[#righe + 1] = "</html>"
+    righe[#righe + 1] = ""
+    return table.concat(righe, "\n"), toc
+end
+
+--- Riga «passo» — capitolo, con il passo accorciato.
+local function rigaPasso(v, limite)
+    local e = testo.escapeXml
+    local passo, tronco = testo.primiCaratteri(testo.normalizza(v.text or ""), limite)
+    local riga = "«" .. e(passo) .. (tronco and "…" or "") .. "»"
+    if v.chapter and v.chapter ~= "" then riga = riga .. " — " .. e(v.chapter) end
+    return riga
+end
+
+--[[--
+Pagina XHTML dell'indice personale: le voci nell'ordine del libro, ciascuna con il
+titolo (link al passo), il passo citato e il capitolo.
+@param voci lista di { id, file, voce = {text, title, chapter} } nell'ordine del libro
+@param p { titolo, lingua, css, nome_pagina, relativo = function(da, a), epub2 = bool }
+@return xhtml, toc = { {titolo, href} } (href = "#id" della voce nella pagina)
+]]
+function M.paginaPersonale(voci, p)
+    local e = testo.escapeXml
+    local righe = testo.inizioPagina{ titolo = p.titolo, css = p.css, lingua = p.lingua,
+        epub2 = p.epub2, ns_epub = true }
+    local sezione = p.epub2 and "div" or "section"
+    righe[#righe + 1] = "  <" .. sezione .. ' class="parergon-index">'
+    righe[#righe + 1] = '    <h1 class="parergon-index-title">' .. e(p.titolo) .. "</h1>"
+    local toc = {}
+    for k, v in ipairs(voci) do
+        local href = p.relativo(p.nome_pagina, v.file) .. "#" .. v.id
+        local titolo = voci_mod.titolo(v.voce)
+        local id = "parergon-v-" .. k
+        righe[#righe + 1] = '    <div class="parergon-index-entry" id="' .. id .. '">'
+        righe[#righe + 1] = '      <p class="parergon-index-head"><a href="' .. e(href) .. '">' .. e(titolo) .. "</a></p>"
+        righe[#righe + 1] = '      <p class="parergon-index-passage">' .. rigaPasso(v.voce, 200) .. "</p>"
+        righe[#righe + 1] = "    </div>"
+        toc[#toc + 1] = { titolo = titolo, href = "#" .. id }
+    end
     righe[#righe + 1] = "  </" .. sezione .. ">"
     righe[#righe + 1] = "</body>"
     righe[#righe + 1] = "</html>"

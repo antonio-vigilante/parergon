@@ -41,6 +41,10 @@ modulo("ui/widget/inputdialog", Widget:extend{
     onShowKeyboard = function() end,
 })
 modulo("ui/widget/textviewer", Widget:extend{ tipo = "TextViewer" })
+modulo("ui/widget/menu", Widget:extend{
+    tipo = "Menu",
+    switchItemTable = function(self, titolo, voci) self.title = titolo self.item_table = voci end,
+})
 modulo("ui/uimanager", {
     show = function(_, w) mostrati[#mostrati + 1] = w end,
     close = function() end,
@@ -65,11 +69,20 @@ copiaFile("test/libro-prova-store.epub", libro)
 
 local prove = require("annotazioni_prova")
 local menu_items = {}
-local aperto
+local aperto, salto
+local sidecar = { cre_dom_version = 20260812 } -- impostazioni del libro (finte)
+local pulsanti_selezione = {}
 local ui = {
-    rolling = {},
+    rolling = { onGotoXPointer = function(_, xp) salto = xp end },
+    link = { addCurrentLocationToStack = function() end },
+    toc = { getTocTitleByPage = function(_, xp) return xp:find("DocFragment[4]", 1, true) and "Capitolo secondo" or "Capitolo primo" end },
+    highlight = { addToHighlightDialog = function(_, id, f) pulsanti_selezione[id] = f end },
     annotation = { annotations = prove },
-    doc_settings = { readSetting = function(_, k) if k == "cre_dom_version" then return 20260812 end end },
+    doc_settings = {
+        readSetting = function(_, k) return sidecar[k] end,
+        saveSetting = function(_, k, v) sidecar[k] = v end,
+        flush = function() end,
+    },
     menu = { registerToMainMenu = function(_, plugin) plugin:addToMainMenu(menu_items) end },
     switchDocument = function(_, f) aperto = f end,
     document = {
@@ -78,6 +91,9 @@ local ui = {
         isXPointerInDocument = function() return true end,
         -- crengine non c'è: simuliamo l'assenza del prefisso
         getTextFromXPointers = function() return nil end,
+        -- le posizioni di prova si confrontano come stringhe: basta per l'ordine nei test
+        compareXPointers = function(_, a, b) return a < b and 1 or (a == b and 0 or -1) end,
+        getPageFromXPointer = function(_, xp) return xp:find("DocFragment[4]", 1, true) and 12 or 5 end,
     },
 }
 
@@ -97,6 +113,70 @@ assert(menu_items.parergon.sorting_hint == "tools", "la voce deve stare nella sc
 assert(azioni.parergon_annotations and azioni.parergon_annotations.rolling, "azione del Dispatcher non registrata")
 assert(voce("Create consolidated copy").enabled_func(), "la creazione deve essere attiva per un EPUB")
 print("menu Strumenti e azione del Dispatcher: ok")
+
+-- indice personale: pulsante sulla selezione, finestra del titolo, elenco
+do
+    local crea_pulsante = pulsanti_selezione["04_parergon_index"]
+    assert(crea_pulsante, "pulsante «Personal index» non aggiunto al menu della selezione")
+    local C1s = "/body/DocFragment[3]/body/section[1]/"
+    local C2s = "/body/DocFragment[4]/body/div[1]/"
+    local function seleziona(pos0, pos1, testo_sel)
+        local chiuso = false
+        local hl = { selected_text = { pos0 = pos0, pos1 = pos1, text = testo_sel },
+            onClose = function() chiuso = true end }
+        local b = crea_pulsante(hl)
+        assert(b.text == "Personal index", "testo del pulsante: " .. tostring(b.text))
+        assert(b.show_in_highlight_dialog_func(), "il pulsante deve comparire negli EPUB")
+        mostrati = {}
+        b.callback()
+        assert(chiuso, "il menu della selezione deve chiudersi")
+        return mostrati[#mostrati]
+    end
+    assert(voce("Personal index").text_func() == "Personal index", "voce di menu senza conteggio")
+    voce("Personal index").callback()
+    assert(mostrati[#mostrati].text:find("The personal index is empty", 1, true), "manca l'avviso di indice vuoto")
+    -- prima voce, in cap. 2; titolo proposto dalle prime parole
+    local d = seleziona(C2s .. "div[1]/p[1]/text()[1].10", C2s .. "div[1]/p[1]/text()[1].25", "vive mille vite")
+    assert(d.tipo == "InputDialog" and d.title == "Add to the personal index", "finestra inattesa: " .. tostring(d.title))
+    assert(d.input == "vive mille vite", "titolo proposto: " .. tostring(d.input))
+    assert(d.description == "«vive mille vite»", "passo nella finestra: " .. tostring(d.description))
+    d.input = "  Le mille vite "
+    d.buttons[1][#d.buttons[1]].callback()
+    assert(mostrati[#mostrati].text == "Added to the personal index.", "manca la conferma")
+    local l = sidecar.parergon_index
+    assert(l and #l == 1 and l[1].title == "Le mille vite" and l[1].chapter == "Capitolo secondo",
+        "voce non salvata nel sidecar")
+    -- seconda voce, prima nel libro: va in testa
+    d = seleziona(C1s .. "p[1]/text()[1].48", C1s .. "p[1]/text()[1].68", "per una selva oscura")
+    d.buttons[1][#d.buttons[1]].callback()
+    assert(#sidecar.parergon_index == 2 and sidecar.parergon_index[1].text == "per una selva oscura",
+        "le voci devono stare nell'ordine del libro")
+    -- lo stesso passo di nuovo: si modifica la voce, non se ne crea un'altra
+    d = seleziona(C1s .. "p[1]/text()[1].48", C1s .. "p[1]/text()[1].68", "per una selva oscura")
+    assert(d.title == "Personal index entry" and d.buttons[1][2].text == "Remove", "voce esistente: finestra di modifica")
+    d.input = "La selva"
+    d.buttons[1][3].callback()
+    assert(#sidecar.parergon_index == 2 and sidecar.parergon_index[1].title == "La selva", "titolo non aggiornato")
+    -- elenco dal menu Parergon
+    assert(voce("Personal index").text_func() == "Personal index (2)", "conteggio nel menu")
+    mostrati = {}
+    voce("Personal index").callback()
+    local elenco = mostrati[#mostrati]
+    assert(elenco.tipo == "Menu" and #elenco.item_table == 2, "elenco delle voci non mostrato")
+    assert(elenco.item_table[1].text == "La selva" and elenco.item_table[1].mandatory == "5", "prima voce dell'elenco")
+    elenco.item_table[2].callback()
+    local azioni_voce = mostrati[#mostrati]
+    assert(azioni_voce.tipo == "ButtonDialog" and azioni_voce.title:find("Le mille vite", 1, true), "azioni sulla voce")
+    azioni_voce.buttons[1][1].callback() -- Vai
+    assert(salto == C2s .. "div[1]/p[1]/text()[1].10", "«Go to» deve portare al passo")
+    -- togliere una voce dall'elenco
+    voce("Personal index").callback()
+    elenco = mostrati[#mostrati]
+    elenco.item_table[2].callback()
+    mostrati[#mostrati].buttons[2][2].callback() -- Rimuovi
+    assert(#sidecar.parergon_index == 1 and #elenco.item_table == 1, "voce non rimossa o elenco non aggiornato")
+    print("indice personale dalla selezione, elenco, vai e rimuovi: ok")
+end
 
 -- analisi
 mostrati = {}
@@ -154,9 +234,13 @@ assert(not pcall(pulsante, finestra, "Notes in italics"), "il corsivo non vale p
 pulsante(finestra, "In the text, in brackets").callback()
 finestra = mostrati[#mostrati]
 assert(pulsante(finestra, "Notes in italics").text:sub(1, 3) == "☑", "corsivo attivo per default")
--- senza evidenziazioni, note, indice e nota di lettura "Create" è disattivato
+assert(pulsante(finestra, "Personal index (entries: 1)").text:sub(1, 3) == "☑", "indice personale attivo, con una voce")
+assert(pulsante(finestra, "Thematic index (annotations with a #theme: 0)").enabled == false,
+    "indice tematico disattivato senza temi")
+-- senza evidenziazioni, note, indice personale e nota di lettura "Create" è disattivato
 pulsante(finestra, "Highlights in the text").callback()
 pulsante(mostrati[#mostrati], "Reader's notes").callback()
+assert(pulsante(mostrati[#mostrati], "Create").enabled ~= false, "con una voce nell'indice si può creare la copia")
 pulsante(mostrati[#mostrati], "Personal index").callback()
 assert(pulsante(mostrati[#mostrati], "Create").enabled == false, "Create deve essere disattivato senza contenuti")
 pulsante(mostrati[#mostrati], "Highlights in the text").callback()
@@ -169,6 +253,7 @@ local fine = mostrati[#mostrati]
 assert(fine.tipo == "ConfirmBox", "riepilogo non mostrato: " .. tostring(fine.text))
 assert(fine.text:find("Highlights written into the copy: 14", 1, true), "riepilogo inatteso:\n" .. fine.text)
 assert(fine.text:find("Notes written into the text: 2", 1, true), "note nel riepilogo:\n" .. fine.text)
+assert(fine.text:find("Personal index entries: 1", 1, true), "indice personale nel riepilogo:\n" .. fine.text)
 fine.ok_callback()
 assert(aperto == "test/uscita/Simulazione (annotated).epub", "la copia non viene aperta")
 print("finestra di consolidamento, copia creata e aperta: ok")
@@ -206,7 +291,7 @@ frase.buttons[1][3].callback()
 local fine2 = mostrati[#mostrati]
 assert(fine2.tipo == "ConfirmBox" and fine2.text:find("Reading note: added to the title page", 1, true),
     "riepilogo senza nota di lettura:\n" .. tostring(fine2.text))
-assert(fine2.text:find("Personal index: 14 entries", 1, true),
+assert(fine2.text:find("Personal index entries: 1", 1, true),
     "riepilogo senza indice:\n" .. fine2.text)
 local r2 = os.execute('python test/verifica_epub.py "test/uscita/Simulazione (annotated).epub"')
 assert(r2 == 0 or r2 == true, "la copia con indice e nota di lettura non supera la verifica")
@@ -242,7 +327,8 @@ local lingue = voce("Language").sub_item_table_func()
 assert(lingue[3].text == "Italiano", "la terza voce del menu Lingua deve essere Italiano")
 lingue[3].callback()
 assert(impostazioni.parergon_language == "it", "la lingua scelta deve essere salvata")
-assert(menu_items.parergon.sub_item_table[2].text_func() == "Analizza le annotazioni (non modifica nulla)",
+assert(voce("Indice personale").text_func() == "Indice personale (1)", "voce dell'indice in italiano")
+assert(menu_items.parergon.sub_item_table[3].text_func() == "Analizza le annotazioni (non modifica nulla)",
     "il menu deve passare all'italiano")
 mostrati = {}
 plugin:avviaAnalisi()

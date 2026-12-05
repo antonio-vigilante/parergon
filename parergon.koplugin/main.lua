@@ -4,8 +4,9 @@ di una copia dell'EPUB, visibili in qualunque applicazione di lettura.
 
 Copyright (C) 2026 Antonio Vigilante. Licenza AGPL-3.0 o successiva (vedi LICENSE).
 
-FASE 4: crea la copia «Titolo (annotato).epub» con le evidenziazioni, le
-sottolineature e le note del lettore tra parentesi quadre. L'originale e le sue
+Crea la copia «Titolo (annotato).epub» con le evidenziazioni, le note del lettore,
+l'indice personale (i passi scelti dalla selezione, come un sommario), l'indice
+tematico (i #temi delle note) e la nota di lettura. L'originale e le sue
 annotazioni non vengono toccati.
 
 Interfaccia in inglese, con traduzione italiana (locales/it.po) attivabile dal menu
@@ -24,6 +25,7 @@ local ConfirmBox = require("ui/widget/confirmbox")
 local InputDialog = require("ui/widget/inputdialog")
 local DataStorage = require("datastorage")
 local InfoMessage = require("ui/widget/infomessage")
+local Menu = require("ui/widget/menu")
 local TextViewer = require("ui/widget/textviewer")
 local UIManager = require("ui/uimanager")
 local WidgetContainer = require("ui/widget/container/widgetcontainer")
@@ -39,6 +41,7 @@ local note = require("parergon/note")
 local pacchetto = require("parergon/pacchetto")
 local stile = require("parergon/stile")
 local testo = require("parergon/testo")
+local voci = require("parergon/voci")
 local xpointer = require("parergon/xpointer")
 local zip = require("parergon/zip")
 
@@ -60,6 +63,7 @@ function Parergon:init()
     }
     self:onDispatcherRegisterActions()
     self.ui.menu:registerToMainMenu(self)
+    self:aggiungiPulsanteSelezione()
 end
 
 --[[--
@@ -92,6 +96,194 @@ end
 function Parergon:isEpub()
     local file = self.ui.document and self.ui.document.file
     return self.ui.rolling ~= nil and type(file) == "string" and file:lower():match("%.epub$") ~= nil
+end
+
+-- ---------------------------------------------------------------------------
+-- Indice personale: voci scelte dalla selezione, salvate nel sidecar del libro
+-- ---------------------------------------------------------------------------
+
+--- Voci dell'indice personale del libro aperto, nell'ordine del libro.
+function Parergon:vociIndice()
+    local ds = self.ui.doc_settings
+    return voci.leggi(ds and ds:readSetting(voci.CHIAVE))
+end
+
+function Parergon:salvaVociIndice(lista)
+    local ds = self.ui.doc_settings
+    if not ds then return end
+    ds:saveSetting(voci.CHIAVE, lista)
+    -- scritto subito: le voci non sono annotazioni e non hanno altro salvataggio
+    if ds.flush then pcall(ds.flush, ds) end
+end
+
+--- Confronto fra due posizioni del libro (crengine): true se a viene prima di b.
+function Parergon:primaNelLibro()
+    local doc = self.ui.document
+    if not (doc and doc.compareXPointers) then return nil end
+    return function(a, b) return (doc:compareXPointers(a, b) or 0) > 0 end
+end
+
+--[[--
+Pulsante «Personal index» nel menu che compare selezionando del testo. Il nome
+"04_parergon_index" lo mette subito dopo «Aggiungi nota» (i pulsanti sono in
+ordine alfabetico di nome).
+]]
+function Parergon:aggiungiPulsanteSelezione()
+    local hl = self.ui.highlight
+    if not (hl and hl.addToHighlightDialog) then return end
+    hl:addToHighlightDialog("04_parergon_index", function(this)
+        return {
+            text = _("Personal index"),
+            show_in_highlight_dialog_func = function() return self:isEpub() end,
+            callback = function()
+                -- come fa KOReader prima di salvare un'evidenziazione
+                if this.highlightFromHoldPos then this:highlightFromHoldPos() end
+                local sel = this.selected_text
+                local scelta = sel and type(sel.pos0) == "string" and type(sel.pos1) == "string"
+                    and { pos0 = sel.pos0, pos1 = sel.pos1, text = sel.text } or nil
+                this:onClose()
+                if scelta then self:modificaVoce(scelta) end
+            end,
+        }
+    end)
+end
+
+--- Pagina di una posizione, per l'elenco (nil se crengine non risponde).
+function Parergon:paginaDi(xp)
+    local doc = self.ui.document
+    if not (doc and doc.getPageFromXPointer) then return nil end
+    local ok, pagina = pcall(doc.getPageFromXPointer, doc, xp)
+    return ok and pagina or nil
+end
+
+--[[--
+Finestra di una voce: nuova (dalla selezione) o già presente (stesso passo, oppure
+dall'elenco). Il titolo proposto sono le prime parole del passo.
+@param sel { pos0, pos1, text }
+@param dopo function() facoltativa, chiamata dopo una modifica (aggiorna l'elenco)
+]]
+function Parergon:modificaVoce(sel, dopo)
+    local lista = self:vociIndice()
+    local i = voci.trova(lista, sel.pos0, sel.pos1)
+    local esistente = i and lista[i]
+    local passo, tronco = testo.primiCaratteri(testo.normalizza(sel.text or ""), 160)
+    local dialogo
+    local pulsanti = {
+        { text = _("Cancel"), id = "close", callback = function() UIManager:close(dialogo) end },
+    }
+    if esistente then
+        pulsanti[#pulsanti + 1] = { text = _("Remove"), callback = function()
+            UIManager:close(dialogo)
+            local l = self:vociIndice()
+            local k = voci.trova(l, sel.pos0, sel.pos1)
+            if k then table.remove(l, k) self:salvaVociIndice(l) end
+            if dopo then dopo() end
+        end }
+    end
+    pulsanti[#pulsanti + 1] = { text = esistente and _("Save") or _("Add"), is_enter_default = true, callback = function()
+        local titolo = dialogo:getInputText():gsub("^%s+", ""):gsub("%s+$", "")
+        UIManager:close(dialogo)
+        local l = self:vociIndice()
+        local k = voci.trova(l, sel.pos0, sel.pos1)
+        if k then
+            l[k].title = titolo
+        else
+            local capitolo
+            if self.ui.toc and self.ui.toc.getTocTitleByPage then
+                local ok, c = pcall(self.ui.toc.getTocTitleByPage, self.ui.toc, sel.pos0)
+                if ok and type(c) == "string" and c ~= "" then capitolo = c end
+            end
+            voci.aggiungi(l, { pos0 = sel.pos0, pos1 = sel.pos1, text = sel.text, title = titolo,
+                chapter = capitolo, datetime = os.date("%Y-%m-%d %H:%M:%S") }, self:primaNelLibro())
+            UIManager:show(InfoMessage:new{ text = _("Added to the personal index."), timeout = 2 })
+        end
+        self:salvaVociIndice(l)
+        if dopo then dopo() end
+    end }
+    dialogo = InputDialog:new{
+        title = esistente and _("Personal index entry") or _("Add to the personal index"),
+        description = "«" .. passo .. (tronco and "…" or "") .. "»",
+        input = esistente and voci.titolo(esistente) or voci.titoloProposto(sel.text),
+        input_hint = _("Title of the entry"),
+        buttons = { pulsanti },
+    }
+    UIManager:show(dialogo)
+    dialogo:onShowKeyboard()
+end
+
+--- Elenco delle voci dell'indice personale: toccandone una si sceglie che cosa farne.
+function Parergon:mostraIndicePersonale()
+    local lista = self:vociIndice()
+    if #lista == 0 then
+        UIManager:show(InfoMessage:new{
+            text = _("The personal index is empty.\n\nTo add a passage, select it and choose «Personal index»."),
+        })
+        return
+    end
+    local elenco
+    local function righe()
+        local r = {}
+        for __, v in ipairs(self:vociIndice()) do
+            local pagina = self:paginaDi(v.pos0)
+            r[#r + 1] = {
+                text = voci.titolo(v),
+                mandatory = pagina and tostring(pagina) or nil,
+                callback = function() self:azioniVoce(v, elenco) end,
+            }
+        end
+        return r
+    end
+    elenco = Menu:new{
+        title = _("Personal index"),
+        item_table = righe(),
+        is_borderless = true,
+        is_popout = false,
+        covers_fullscreen = true,
+    }
+    elenco.aggiorna = function()
+        local r = righe()
+        if #r == 0 then UIManager:close(elenco) return end
+        elenco:switchItemTable(_("Personal index"), r)
+    end
+    UIManager:show(elenco)
+end
+
+--- Azioni su una voce dell'elenco: andarci, cambiare il titolo, toglierla.
+function Parergon:azioniVoce(v, elenco)
+    local passo, tronco = testo.primiCaratteri(testo.normalizza(v.text or ""), 160)
+    local finestra
+    finestra = ButtonDialog:new{
+        title = voci.titolo(v) .. "\n\n«" .. passo .. (tronco and "…" or "") .. "»"
+            .. (v.chapter and ("\n— " .. v.chapter) or ""),
+        buttons = {
+            {
+                { text = _("Go to"), callback = function()
+                    UIManager:close(finestra)
+                    UIManager:close(elenco)
+                    if self.ui.link and self.ui.link.addCurrentLocationToStack then
+                        self.ui.link:addCurrentLocationToStack()
+                    end
+                    if self.ui.rolling and self.ui.rolling.onGotoXPointer then
+                        self.ui.rolling:onGotoXPointer(v.pos0, v.pos0)
+                    end
+                end },
+            },
+            {
+                { text = _("Edit title"), callback = function()
+                    UIManager:close(finestra)
+                    self:modificaVoce(v, elenco.aggiorna)
+                end },
+                { text = _("Remove"), callback = function()
+                    UIManager:close(finestra)
+                    local l = self:vociIndice()
+                    local k = voci.trova(l, v.pos0, v.pos1)
+                    if k then table.remove(l, k) self:salvaVociIndice(l) end
+                    elenco.aggiorna()
+                end },
+            },
+        },
+    }
+    UIManager:show(finestra)
 end
 
 -- ---------------------------------------------------------------------------
@@ -243,6 +435,15 @@ function Parergon:addToMainMenu(menu_items)
         -- invece che nascosta in "Altri strumenti".
         sorting_hint = "tools",
         sub_item_table = {
+            {
+                text_func = function()
+                    local n = self:isEpub() and #self:vociIndice() or 0
+                    return n > 0 and _.trf("Personal index (%d)", n) or _("Personal index")
+                end,
+                enabled_func = function() return self:isEpub() end,
+                callback = function() self:mostraIndicePersonale() end,
+                separator = true,
+            },
             {
                 text_func = function() return _("Create consolidated copy…") end,
                 enabled_func = function() return self:isEpub() end,
@@ -469,8 +670,8 @@ function Parergon:creaCopia()
         return
     end
     local n = #analisi.sottolineature(annotazioni)
-    if n == 0 then
-        UIManager:show(InfoMessage:new{ text = _("This book has no highlights to write into the text.") })
+    if n == 0 and #self:vociIndice() == 0 then
+        UIManager:show(InfoMessage:new{ text = _("This book has no highlights and no personal index entries to write into the copy.") })
         return
     end
     if self:eCopiaParergon() then
@@ -493,9 +694,11 @@ function Parergon:opzioniCopia()
     o.note_modo = o.note_modo or "testo"
     if o.corsivo == nil then o.corsivo = true end
     if o.indice == nil then o.indice = true end
-    o.indice_criterio = o.indice_criterio or "tutte"
-    o.indice_ordine = o.indice_ordine or "alfabetico"
-    if o.indice_toc_sottotemi == nil then o.indice_toc_sottotemi = false end
+    -- indice tematico: fino alla 1.0 si chiamava «indice personale» e usava le chiavi indice_*
+    if o.temi == nil then o.temi = true end
+    o.temi_ordine = o.temi_ordine or o.indice_ordine or "alfabetico"
+    if o.temi_toc_sottotemi == nil then o.temi_toc_sottotemi = o.indice_toc_sottotemi == true end
+    o.indice_criterio, o.indice_ordine, o.indice_toc_sottotemi = nil, nil, nil
     if o.lettore == nil then o.lettore = false end
     o.frase_lettore = nil -- la frase si compone ogni volta (contiene la data)
     return o
@@ -560,10 +763,13 @@ dello schermo, nessuna animazione).
 function Parergon:confermaCopia(n)
     local destinazione = copia.percorsoCopia(self.ui.document.file, _("annotated"))
     local o = self:opzioniCopia()
-    local con_nota = 0
+    local con_nota, con_tema = 0, 0
     for __, el in ipairs(analisi.sottolineature(self:annotazioni())) do
-        if not note.analizza(el.ann).vuota then con_nota = con_nota + 1 end
+        local nota = note.analizza(el.ann)
+        if not nota.vuota then con_nota = con_nota + 1 end
+        if #nota.temi > 0 then con_tema = con_tema + 1 end
     end
+    local n_voci = #self:vociIndice()
     local finestra
     local function riapri(modifica)
         UIManager:close(finestra)
@@ -573,7 +779,8 @@ function Parergon:confermaCopia(n)
     end
     local function casella(attiva, etichetta) return (attiva and "☑ " or "☐ ") .. etichetta end
     local function scelta(attiva, etichetta) return (attiva and "◉ " or "○ ") .. etichetta end
-    local nessuna = not o.evidenziazioni and not o.note and not o.indice and not o.lettore
+    local nessuna = not o.evidenziazioni and not o.note and not o.lettore
+        and not (o.indice and n_voci > 0) and not (o.temi and con_tema > 0)
     local pulsanti = {
         {{ text = casella(o.evidenziazioni, _("Highlights in the text")),
            callback = function() riapri(function(x) x.evidenziazioni = not x.evidenziazioni end) end }},
@@ -593,26 +800,22 @@ function Parergon:confermaCopia(n)
                 callback = function() riapri(function(x) x.corsivo = not x.corsivo end) end }}
         end
     end
-    -- indice personale: quali voci e in che ordine i temi
-    pulsanti[#pulsanti + 1] = {{ text = casella(o.indice, _("Personal index")),
+    -- indice personale (le voci scelte dalla selezione) e indice tematico (i #temi)
+    pulsanti[#pulsanti + 1] = {{ text = casella(o.indice and n_voci > 0, _.trf("Personal index (entries: %d)", n_voci)),
+        enabled = n_voci > 0,
         callback = function() riapri(function(x) x.indice = not x.indice end) end }}
-    if o.indice then
+    pulsanti[#pulsanti + 1] = {{ text = casella(o.temi and con_tema > 0, _.trf("Thematic index (annotations with a #theme: %d)", con_tema)),
+        enabled = con_tema > 0,
+        callback = function() riapri(function(x) x.temi = not x.temi end) end }}
+    if o.temi and con_tema > 0 then
         pulsanti[#pulsanti + 1] = {
-            { text = scelta(o.indice_criterio == "tutte", _("All")),
-              callback = function() riapri(function(x) x.indice_criterio = "tutte" end) end },
-            { text = scelta(o.indice_criterio == "con_tema", _("With a #theme")),
-              callback = function() riapri(function(x) x.indice_criterio = "con_tema" end) end },
-            { text = scelta(o.indice_criterio == "con_nota", _("With a note")),
-              callback = function() riapri(function(x) x.indice_criterio = "con_nota" end) end },
+            { text = scelta(o.temi_ordine == "alfabetico", _("Themes A–Z")),
+              callback = function() riapri(function(x) x.temi_ordine = "alfabetico" end) end },
+            { text = scelta(o.temi_ordine == "posizione", _("Themes in book order")),
+              callback = function() riapri(function(x) x.temi_ordine = "posizione" end) end },
         }
-        pulsanti[#pulsanti + 1] = {
-            { text = scelta(o.indice_ordine == "alfabetico", _("Themes A–Z")),
-              callback = function() riapri(function(x) x.indice_ordine = "alfabetico" end) end },
-            { text = scelta(o.indice_ordine == "posizione", _("Themes in book order")),
-              callback = function() riapri(function(x) x.indice_ordine = "posizione" end) end },
-        }
-        pulsanti[#pulsanti + 1] = {{ text = casella(o.indice_toc_sottotemi, _("Sub-themes in the table of contents")),
-            callback = function() riapri(function(x) x.indice_toc_sottotemi = not x.indice_toc_sottotemi end) end }}
+        pulsanti[#pulsanti + 1] = {{ text = casella(o.temi_toc_sottotemi, _("Sub-themes in the table of contents")),
+            callback = function() riapri(function(x) x.temi_toc_sottotemi = not x.temi_toc_sottotemi end) end }}
     end
     pulsanti[#pulsanti + 1] = {{ text = casella(o.lettore, _("Reading note on the title page")),
         callback = function() riapri(function(x) x.lettore = not x.lettore end) end }}
@@ -692,6 +895,7 @@ function Parergon:eseguiCopia(destinazione, opzioni)
             originale = self.ui.document.file,
             lettore = lettore,
             annotazioni = self:annotazioni(),
+            voci_indice = self:vociIndice(),
             versione_dom = self.ui.doc_settings:readSetting("cre_dom_version"),
             prefisso = function(x0, ann) return self:prefissoDaCrengine(x0, ann) end,
             imp = self:impostazioniStile(),

@@ -1,5 +1,10 @@
 # Fase 5 — indice personale e nota di lettura
 
+> **05/12/2026:** l'indice per temi descritto qui è diventato l'**indice tematico**, con
+> le sole annotazioni che hanno un tema, e l'**indice personale** è ora un'altra cosa: i
+> passi scelti dalla selezione (vedi `03-decisioni.md`, «Indice personale separato dai
+> temi», e la sezione in fondo). La riga `# Titolo` non dà più il titolo delle voci.
+
 ## Finestra di consolidamento (righe nuove)
 ```
 ☑ Indice personale
@@ -77,3 +82,25 @@ Produce `test/uscita/Indice personale (annotated).epub`: in italiano, con temi a
 annotazioni senza tema e la nota di lettura nel frontespizio. Produce anche
 `test/uscita/Sotto-temi nella TOC (annotated).epub`, con i sotto-temi «arte moderna» e
 «mare aperto» (scritti `#arte/arte-moderna` e `#viaggi/mare_aperto`) nella TOC.
+
+## Indice personale dalla selezione (05/12/2026)
+- **Pulsante** *Personal index* / *Indice personale* nel menu della selezione
+  (`ReaderHighlight:addToHighlightDialog`, presente dalla 2024.07), solo negli EPUB.
+  Apre una finestra con il passo e il titolo proposto: *Aggiungi*; se il passo è già una
+  voce, *Salva* o *Rimuovi*.
+- **Salvataggio** nel sidecar (`parergon/voci.lua`, chiave `parergon_index`), scritto
+  subito (`flush`). Le voci sono nell'ordine del libro (`document:compareXPointers`).
+- **Elenco** in *Strumenti → Parergon → Indice personale (n)*: titolo e pagina; toccando
+  una voce: *Vai* (con ritorno possibile, `addCurrentLocationToStack`), *Modifica il
+  titolo*, *Rimuovi*.
+- **Copia.** `analisi.analizza` ritrova le voci come i passi (`voci_indice`); in
+  `copia.crea` ogni voce diventa un'àncora vuota `parergon-i-N` davanti al passo, prima
+  delle aperture delle evidenziazioni nello stesso punto. Pagina `parergon-index.xhtml`
+  (titolo con link al passo, passo, capitolo), poi `parergon-themes.xhtml` e le «Note del
+  lettore» in fondo allo spine. Una voce non ritrovata è nel riepilogo come «voce
+  dell'indice personale: motivo».
+- **Finestra di consolidamento.** *Indice personale (voci: n)* e *Indice tematico
+  (annotazioni con un #tema: n)*, disattivate se non c'è nulla da scrivere. Si può creare
+  una copia con le sole voci dell'indice personale, anche senza evidenziazioni.
+- **Test:** `test/esegui_fase5.lua` (122 verifiche), `test/simula_koreader.lua`
+  (pulsante, finestra, elenco, vai, rimuovi), epubcheck 11/11.

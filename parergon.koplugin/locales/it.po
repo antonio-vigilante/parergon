@@ -258,9 +258,6 @@ msgstr "Stile per colore"
 msgid "Colors"
 msgstr "Colori"
 
-msgid "This book has no highlights to write into the text."
-msgstr "Questo libro non ha evidenziazioni da scrivere nel testo."
-
 msgid "annotated"
 msgstr "annotato"
 
@@ -309,15 +306,6 @@ msgstr "Cambia nome"
 msgid "Personal index"
 msgstr "Indice personale"
 
-msgid "All"
-msgstr "Tutte"
-
-msgid "With a #theme"
-msgstr "Con un #tema"
-
-msgid "With a note"
-msgstr "Con una nota"
-
 msgid "Themes A–Z"
 msgstr "Temi dalla A alla Z"
 
@@ -327,20 +315,11 @@ msgstr "Temi nell'ordine del libro"
 msgid "Sub-themes in the table of contents"
 msgstr "Sotto-temi nell'indice del libro"
 
-msgid "Personal index: %d entries in %d groups"
-msgstr "Indice personale: %d voci in %d gruppi"
-
 msgid "Reading note: added to the title page"
 msgstr "Nota di lettura: aggiunta al frontespizio"
 
 msgid "Reading note: on a new page (title page not identified with certainty)"
 msgstr "Nota di lettura: in una pagina nuova (frontespizio non individuato con certezza)"
-
-msgid "Other annotations"
-msgstr "Altre annotazioni"
-
-msgid "Untitled chapter"
-msgstr "Capitolo senza titolo"
 
 msgid "On the line, larger [1]"
 msgstr "Sulla riga, più grande [1]"
@@ -470,3 +449,57 @@ msgstr "Continua comunque"
 
 msgid "Warning: the existing copy has %d annotations made directly on it. They are not part of the original and will not be kept in the new copy."
 msgstr "Attenzione: la copia esistente ha %d annotazioni fatte direttamente su di essa. Non fanno parte dell'originale e non verranno conservate nella nuova copia."
+
+msgid "Remove"
+msgstr "Rimuovi"
+
+msgid "Save"
+msgstr "Salva"
+
+msgid "Add"
+msgstr "Aggiungi"
+
+msgid "Added to the personal index."
+msgstr "Aggiunto all'indice personale."
+
+msgid "Personal index entry"
+msgstr "Voce dell'indice personale"
+
+msgid "Add to the personal index"
+msgstr "Aggiungi all'indice personale"
+
+msgid "Title of the entry"
+msgstr "Titolo della voce"
+
+msgid "The personal index is empty.\n\nTo add a passage, select it and choose «Personal index»."
+msgstr "L'indice personale è vuoto.\n\nPer aggiungere un passo, selezionalo e scegli «Indice personale»."
+
+msgid "Go to"
+msgstr "Vai"
+
+msgid "Edit title"
+msgstr "Modifica il titolo"
+
+msgid "Personal index (%d)"
+msgstr "Indice personale (%d)"
+
+msgid "This book has no highlights and no personal index entries to write into the copy."
+msgstr "Questo libro non ha evidenziazioni né voci dell'indice personale da scrivere nella copia."
+
+msgid "Personal index (entries: %d)"
+msgstr "Indice personale (voci: %d)"
+
+msgid "Thematic index (annotations with a #theme: %d)"
+msgstr "Indice tematico (annotazioni con un #tema: %d)"
+
+msgid "personal index entry: %s"
+msgstr "voce dell'indice personale: %s"
+
+msgid "Thematic index"
+msgstr "Indice tematico"
+
+msgid "Personal index entries: %d"
+msgstr "Voci dell'indice personale: %d"
+
+msgid "Thematic index: annotations %d, themes %d"
+msgstr "Indice tematico: annotazioni %d, temi %d"

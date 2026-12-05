@@ -1,12 +1,13 @@
 --[[
-Test della fase 5 (indice personale, TOC, nota di lettura), fuori dal dispositivo.
+Test della fase 5 (indice personale, indice tematico, TOC, nota di lettura), fuori dal dispositivo.
 
 Uso (dalla cartella del progetto):
     python test/crea_epub.py && python test/crea_epub.py --store
     luajit test/esegui_fase5.lua
 
 Produce anche, per la verifica visiva sul dispositivo (in italiano):
-    test/uscita/Indice personale (annotated).epub
+    test/uscita/Indice personale (annotated).epub   (indice personale e indice tematico)
+    test/uscita/Sotto-temi nella TOC (annotated).epub
 ]]
 
 package.path = "parergon.koplugin/?.lua;test/?.lua;" .. package.path
@@ -18,6 +19,7 @@ local data = require("parergon/data")
 local frontespizio = require("parergon/frontespizio")
 local epub = require("parergon/epub")
 local indice = require("parergon/indice")
+local voci = require("parergon/voci")
 local zip = require("parergon/zip")
 
 local superati, falliti = 0, 0
@@ -78,7 +80,7 @@ uguale(data.meseAnno("en", quando(11)), "in November 2026", "inglese")
 uguale(data.meseAnno("de", quando(1)), "in January 2026", "lingua senza tabella: inglese")
 
 -- ---------------------------------------------------------------------------
-sezione("indice.lua — struttura")
+sezione("indice.lua — indice tematico")
 -- ---------------------------------------------------------------------------
 do
     local voci = {}
@@ -86,28 +88,43 @@ do
     local s = indice.costruisci(voci, {})
     local nomi = {}
     for __, g in ipairs(s.gruppi) do nomi[#nomi + 1] = g.nome end
-    uguale(table.concat(nomi, ","), "arte,viaggi,Other annotations", "temi in ordine alfabetico, poi le altre")
+    uguale(table.concat(nomi, ","), "arte,viaggi", "temi in ordine alfabetico, senza «altre annotazioni»")
+    uguale(s.n, 3, "solo le annotazioni con un tema")
     local viaggi = s.gruppi[2]
     uguale(#viaggi.voci, 2, "voci direttamente sotto #viaggi")
     uguale(viaggi.figli[1] and viaggi.figli[1].nome, "mare", "sotto-tema viaggi/mare")
     uguale(indice.totale(viaggi), 3, "il conteggio del tema include i sotto-temi")
-    uguale(viaggi.voci[1].titolo, "Il tema del viaggio", "titolo dalla riga «# Titolo»")
+    uguale(viaggi.voci[1].titolo, "Il tema del viaggio", "titolo dalla prima riga del commento («# » tolto)")
     uguale(viaggi.figli[1].voci[1].titolo, "Inizio celebre", "titolo dal commento")
     uguale(s.gruppi[1].voci[1].titolo, "Gertrude Stein", "senza commento: titolo dal passo")
-    uguale(#s.gruppi[3].voci, 2, "due annotazioni senza tema")
     local p = indice.costruisci(voci, { ordine = "posizione" })
     uguale(p.gruppi[1].nome, "viaggi", "ordine del libro: viaggi compare per primo")
-    local t = indice.costruisci(voci, { criterio = "con_tema" })
-    uguale(t.n, 3, "solo con un tema")
-    verifica(t.gruppi[#t.gruppi].nome ~= "Other annotations", "  niente «altre annotazioni»")
-    local n = indice.costruisci(voci, { criterio = "con_nota" })
-    uguale(n.n, 4, "solo con una nota")
-    -- nessun tema: per capitolo
+    -- nessun tema: indice tematico vuoto
     local senza = {}
     for i, a in ipairs({ base[4], base[5] }) do senza[i] = { id = "x" .. i, file = "f", ann = a } end
     local c = indice.costruisci(senza, {})
-    verifica(c.per_capitolo, "senza temi: raggruppato per capitolo")
-    uguale(c.gruppi[1].nome .. "|" .. c.gruppi[2].nome, "Capitolo primo|Capitolo secondo", "  gruppi = capitoli")
+    uguale(c.n, 0, "senza temi: nessuna voce")
+    uguale(#c.gruppi, 0, "  e nessun gruppo")
+end
+
+-- ---------------------------------------------------------------------------
+sezione("voci.lua — voci dell'indice personale")
+-- ---------------------------------------------------------------------------
+do
+    uguale(voci.titoloProposto("  uno due   tre quattro cinque sei sette otto nove dieci"),
+        "uno due tre quattro cinque sei sette otto…", "titolo proposto: prime otto parole")
+    uguale(voci.titolo({ title = "  Il   viaggio ", text = "x" }), "Il viaggio", "titolo scelto, spazi puliti")
+    uguale(voci.titolo({ title = "", text = "per una selva oscura" }), "per una selva oscura", "titolo vuoto: inizio del passo")
+    local lista = voci.leggi({ { pos0 = "b", pos1 = "b1" }, { pos0 = 3 }, "x", { pos0 = "d", pos1 = "d1" } })
+    uguale(#lista, 2, "dal sidecar: scartate le voci senza posizioni")
+    uguale(voci.leggi(nil)[1], nil, "sidecar senza voci: lista vuota")
+    local prima = function(a, b) return a < b end
+    uguale(voci.aggiungi(lista, { pos0 = "c", pos1 = "c1" }, prima), 2, "inserita nell'ordine del libro")
+    uguale(voci.aggiungi(lista, { pos0 = "a", pos1 = "a1" }, prima), 1, "  anche in testa")
+    uguale(voci.aggiungi(lista, { pos0 = "z", pos1 = "z1" }, prima), 5, "  e in fondo")
+    uguale(voci.aggiungi(lista, { pos0 = "0", pos1 = "01" }, nil), 6, "senza confronto: in fondo")
+    uguale(voci.trova(lista, "c", "c1"), 3, "ritrovata dallo stesso passo")
+    uguale(voci.trova(lista, "c", "zz"), nil, "fine diversa: un altro passo")
 end
 
 -- ---------------------------------------------------------------------------
@@ -134,13 +151,14 @@ do
 end
 
 -- ---------------------------------------------------------------------------
-sezione("copia.lua — indice personale e TOC")
+sezione("copia.lua — indice tematico e TOC")
 -- ---------------------------------------------------------------------------
-local function crea(annotazioni, opzioni, nome, lettore, suffisso)
+local function crea(annotazioni, opzioni, nome, lettore, suffisso, voci_indice)
     local dest = USCITA .. (nome or "fase5.epub")
     local r, e = copia.crea{
         originale = "test/libro-prova-store.epub", lettore = lettore or lettoreCartella("test/libro-prova"),
         annotazioni = annotazioni, opzioni = opzioni, destinazione = dest, suffisso = suffisso or " (annotated)",
+        voci_indice = voci_indice,
     }
     assert(r, e)
     local arch = assert(zip.apri(dest))
@@ -148,36 +166,41 @@ local function crea(annotazioni, opzioni, nome, lettore, suffisso)
 end
 
 do
-    local r, leggi, dest = crea(base, { indice = true, note_modo = "comparsa" })
-    uguale(r.indice, 5, "cinque voci nell'indice")
-    uguale(r.indice_gruppi, 3, "tre gruppi di primo livello")
-    local pagina = leggi("OEBPS/parergon-index.xhtml")
-    verifica(pagina, "pagina dell'indice presente")
+    local r, leggi, dest = crea(base, { temi = true, note_modo = "comparsa" })
+    uguale(r.temi_voci, 3, "tre annotazioni con un tema")
+    uguale(r.temi_gruppi, 2, "due temi di primo livello")
+    uguale(r.indice, nil, "nessuna voce dell'indice personale")
+    verifica(not leggi("OEBPS/parergon-index.xhtml"), "senza voci: nessuna pagina dell'indice personale")
+    local pagina = leggi("OEBPS/parergon-themes.xhtml")
+    verifica(pagina, "pagina dell'indice tematico presente")
+    verifica(pagina:find("<title>Thematic index</title>", 1, true), "titolo «Thematic index»")
     verifica(pagina:find('<h2 class="parergon-index-group" id="parergon-g-2">viaggi <span class="parergon-index-count">(3)</span></h2>', 1, true),
         "gruppo con conteggio")
     verifica(pagina:find('<h3 class="parergon-index-group" id="parergon-g-3">mare', 1, true), "sotto-tema un livello sotto")
     verifica(pagina:find('<a href="testo/cap1.xhtml#parergon-2">Il tema del viaggio</a>', 1, true), "voce con link all'àncora")
     verifica(pagina:find("«cammino della vita» — Capitolo primo", 1, true), "passo e capitolo")
-    verifica(pagina:find('<p class="parergon-index-note">Ritorna nel capitolo 3.</p>', 1, true),
-        "commento sotto la voce (il titolo viene da «# Titolo»)")
+    verifica(pagina:find('<p class="parergon-index-note">Il tema del viaggio<br/>Ritorna nel capitolo 3.</p>', 1, true),
+        "commento sotto la voce")
+    verifica(not pagina:find("Other annotations", 1, true) and not pagina:find("vive mille vite", 1, true),
+        "niente annotazioni senza tema")
     local nav = leggi("OEBPS/nav.xhtml")
     local orig_nav = leggiFile("test/libro-prova/OEBPS/nav.xhtml")
-    verifica(nav:find('<li><a href="testo/cap3.xhtml">Campionario</a></li>\n      <li><a href="parergon-index.xhtml">Personal index</a>', 1, true),
-        "nav: ramo «Indice personale» dopo le voci dell'autore")
-    verifica(nav:find('<li><a href="parergon-index.xhtml#parergon-g-1">arte</a></li>', 1, true), "nav: i temi come sotto-voci")
+    verifica(nav:find('<li><a href="testo/cap3.xhtml">Campionario</a></li>\n      <li><a href="parergon-themes.xhtml">Thematic index</a>', 1, true),
+        "nav: ramo «Indice tematico» dopo le voci dell'autore")
+    verifica(nav:find('<li><a href="parergon-themes.xhtml#parergon-g-1">arte</a></li>', 1, true), "nav: i temi come sotto-voci")
     verifica(nav:find('<li><a href="parergon-notes.xhtml">Reader\'s notes</a></li>', 1, true), "nav: anche la pagina delle note")
     local _, n_landmarks = nav:gsub("epub:type=\"landmarks\"", "")
     uguale(n_landmarks, 1, "nav: landmarks intatti")
     verifica(nav:find(orig_nav:match("(<li><a href=\"testo/frontespizio.xhtml\">Frontespizio</a></li>)"), 1, true),
         "nav: voci dell'autore intatte")
     local ncx = leggi("OEBPS/toc.ncx")
-    verifica(ncx:find('<navPoint id="parergon-np-1" playOrder="5"><navLabel><text>Personal index</text></navLabel><content src="parergon-index.xhtml"/>', 1, true),
+    verifica(ncx:find('<navPoint id="parergon-np-1" playOrder="5"><navLabel><text>Thematic index</text></navLabel><content src="parergon-themes.xhtml"/>', 1, true),
         "ncx: navPoint con playOrder successivo")
     verifica(ncx:find('playOrder="6"><navLabel><text>arte</text>', 1, true), "ncx: temi come figli")
     verifica(ncx:find('<meta name="dtb:depth" content="2"/>', 1, true), "ncx: dtb:depth portato a 2")
     local opf = leggi("OEBPS/content.opf")
-    verifica(opf:find('<itemref idref="parergon-index"/>\n    <itemref idref="parergon-notes"/>\n  </spine>', 1, true),
-        "spine: indice e poi note, in fondo")
+    verifica(opf:find('<itemref idref="parergon-themes"/>\n    <itemref idref="parergon-notes"/>\n  </spine>', 1, true),
+        "spine: indice tematico e poi note, in fondo")
     verifica(verificaPython(dest), "EPUB valido: tutti i link dell'indice e della TOC arrivano a destinazione")
     verifica(not nav:find(">mare<", 1, true) and not ncx:find(">mare<", 1, true),
         "predefinito: niente sotto-temi nella TOC")
@@ -186,30 +209,31 @@ end
 
 do
     -- opzione: sotto-temi anche nella TOC
-    local r, leggi, dest = crea(base, { indice = true, indice_toc_sottotemi = true })
+    local r, leggi, dest = crea(base, { temi = true, temi_toc_sottotemi = true })
     local nav = leggi("OEBPS/nav.xhtml")
-    verifica(nav:find('<li><a href="parergon-index.xhtml#parergon-g-2">viaggi</a>\n'
+    verifica(nav:find('<li><a href="parergon-themes.xhtml#parergon-g-2">viaggi</a>\n'
         .. '            <ol>\n'
-        .. '              <li><a href="parergon-index.xhtml#parergon-g-3">mare</a></li>\n'
+        .. '              <li><a href="parergon-themes.xhtml#parergon-g-3">mare</a></li>\n'
         .. '            </ol>\n'
         .. '          </li>', 1, true), "nav: sotto-tema dentro il suo tema")
-    verifica(nav:find('<li><a href="parergon-index.xhtml#parergon-g-1">arte</a></li>', 1, true),
+    verifica(nav:find('<li><a href="parergon-themes.xhtml#parergon-g-1">arte</a></li>', 1, true),
         "nav: tema senza sotto-temi resta una voce semplice")
     local ncx = leggi("OEBPS/toc.ncx")
-    verifica(ncx:find('<text>mare</text></navLabel><content src="parergon-index.xhtml#parergon-g-3"/></navPoint>\n'
+    verifica(ncx:find('<text>mare</text></navLabel><content src="parergon-themes.xhtml#parergon-g-3"/></navPoint>\n'
         .. '      </navPoint>', 1, true), "ncx: sotto-tema come figlio del tema")
     verifica(ncx:find('<meta name="dtb:depth" content="3"/>', 1, true), "ncx: dtb:depth portato a 3")
     verifica(verificaPython(dest), "EPUB valido con i sotto-temi nella TOC")
 end
 
 do
-    -- solo indice: niente evidenziazioni né note, ma le àncore ci sono
-    local r, leggi, dest = crea(base, { indice = true, evidenziazioni = false, note = false })
-    uguale(r.indice, 5, "solo indice: cinque voci")
+    -- solo indice tematico: niente evidenziazioni né note, ma le àncore ci sono (solo per i passi con un tema)
+    local r, leggi, dest = crea(base, { temi = true, evidenziazioni = false, note = false })
+    uguale(r.temi_voci, 3, "solo indice tematico: tre voci")
     local cap1 = leggi("OEBPS/testo/cap1.xhtml")
     verifica(cap1:find('mi ritrovai <span id="parergon-1"></span>per una selva oscura.', 1, true),
         "àncora vuota (scritta per esteso) davanti al passo")
     verifica(not cap1:find("parergon-hl", 1, true), "nessuna evidenziazione")
+    verifica(not cap1:find('<span id="parergon-4"></span>', 1, true), "nessuna àncora per i passi senza tema")
     verifica(verificaPython(dest), "EPUB valido, link alle àncore risolti")
 end
 
@@ -224,21 +248,82 @@ do
         { drawer = "underscore", text = "una selva", -- contenuta e senza nota: saltata
           pos0 = C1 .. "p[1]/text()[1].52", pos1 = C1 .. "p[1]/text()[1].61" },
     }
-    local r, leggi, dest = crea(ann, { indice = true })
+    local r, leggi, dest = crea(ann, { temi = true })
     uguale(r.evidenziazioni, 1, "contenute: una sola evidenziazione scritta")
     uguale(r.assorbite, 1, "  quella con la nota è conservata")
     uguale(#r.saltate, 1, "  quella senza nota è saltata")
     uguale(r.saltate[1] and r.saltate[1].codice, "contenuta", "  come «contenuta»")
     uguale(r.note, 2, "  entrambe le note scritte")
-    uguale(r.indice, 2, "  due voci nell'indice")
+    uguale(r.temi_voci, 1, "  una voce nell'indice tematico")
     local cap1 = leggi("OEBPS/testo/cap1.xhtml")
     verifica(cap1:find('<span class="parergon-hl-yellow" id="parergon-1">mi ritrovai <span id="parergon-2"></span>per una selva oscura</span>'
         .. ' <span class="parergon-note">[Commento del passo lungo]</span> <span class="parergon-note">[Dentro l\'altra]</span>', 1, true),
         "  àncora dentro il passo, note dopo la sua fine, nell'ordine")
-    verifica(leggi("OEBPS/parergon-index.xhtml"):find('href="testo/cap1.xhtml#parergon-2"', 1, true),
+    verifica(leggi("OEBPS/parergon-themes.xhtml"):find('href="testo/cap1.xhtml#parergon-2"', 1, true),
         "  la voce del tema porta al passo contenuto")
     verifica(verificaPython(dest), "  EPUB valido")
     os.remove(dest)
+end
+
+-- ---------------------------------------------------------------------------
+sezione("copia.lua — indice personale")
+-- ---------------------------------------------------------------------------
+-- voci scelte dalla selezione: in disordine, una senza titolo, una che non si trova
+local VOCI = {
+    { pos0 = C2 .. "div[1]/p[1]/text()[1].10", pos1 = C2 .. "div[1]/p[1]/text()[1].25",
+      text = "vive mille vite", title = "Le mille vite", chapter = "Capitolo secondo" },
+    { pos0 = C1 .. "p[1]/text()[1].48", pos1 = C1 .. "p[1]/text()[1].68",
+      text = "per una selva oscura", title = "", chapter = "Capitolo primo" },
+    { pos0 = C1 .. "p[1]/text()[1].0", pos1 = C1 .. "p[1]/text()[1].5", text = "frase inesistente", title = "Persa" },
+}
+
+do
+    local r, leggi, dest = crea(base, { indice = true, temi = true }, nil, nil, nil, VOCI)
+    uguale(r.indice, 2, "due voci nell'indice personale")
+    uguale(r.indice_saltate, 1, "una voce non ritrovata")
+    local persa
+    for __, s in ipairs(r.saltate) do if s.ann == VOCI[3] then persa = s end end
+    verifica(persa and persa.motivo:find("^personal index entry: "), "  nel riepilogo, come voce dell'indice personale",
+        persa and persa.motivo)
+    local cap1 = leggi("OEBPS/testo/cap1.xhtml")
+    verifica(cap1:find('mi ritrovai <span id="parergon-i-1"></span><span class="', 1, true),
+        "àncora vuota davanti all'evidenziazione dello stesso passo")
+    verifica(leggi("OEBPS/testo/cap2.xhtml"):find('<span id="parergon-i-2"></span>', 1, true), "àncora nel secondo capitolo")
+    local pagina = leggi("OEBPS/parergon-index.xhtml")
+    verifica(pagina:find("<title>Personal index</title>", 1, true), "pagina «Personal index»")
+    local a = pagina:find('<a href="testo/cap1.xhtml#parergon-i-1">per una selva oscura</a>', 1, true)
+    local b = pagina:find('<a href="testo/cap2.xhtml#parergon-i-2">Le mille vite</a>', 1, true)
+    verifica(a and b and a < b, "voci nell'ordine del libro; senza titolo: l'inizio del passo")
+    verifica(pagina:find("«vive mille vite» — Capitolo secondo", 1, true), "passo e capitolo")
+    verifica(not pagina:find("Persa", 1, true), "la voce non ritrovata non c'è")
+    local nav = leggi("OEBPS/nav.xhtml")
+    verifica(nav:find('<li><a href="parergon-index.xhtml">Personal index</a>\n'
+        .. '        <ol>\n'
+        .. '          <li><a href="parergon-index.xhtml#parergon-v-1">per una selva oscura</a></li>\n'
+        .. '          <li><a href="parergon-index.xhtml#parergon-v-2">Le mille vite</a></li>\n'
+        .. '        </ol>', 1, true), "nav: ogni voce porta alla sua riga nella pagina (TOC nell'ordine di lettura)")
+    verifica(pagina:find('<div class="parergon-index-entry" id="parergon-v-2">', 1, true), "riga della voce con il suo id")
+    verifica(nav:find('<li><a href="parergon-themes.xhtml">Thematic index</a>', 1, true), "nav: poi l'indice tematico")
+    local ncx = leggi("OEBPS/toc.ncx")
+    verifica(ncx:find('<text>Le mille vite</text></navLabel><content src="parergon-index.xhtml#parergon-v-2"/>', 1, true),
+        "ncx: voce che porta alla sua riga nella pagina")
+    verifica(leggi("OEBPS/content.opf"):find('<itemref idref="parergon-index"/>\n    <itemref idref="parergon-themes"/>\n  </spine>', 1, true),
+        "spine: indice personale e poi indice tematico")
+    verifica(verificaPython(dest), "EPUB valido, link dell'indice personale risolti")
+    print("\n" .. copia.riepilogo(r))
+end
+
+do
+    -- solo l'indice personale, in un libro senza evidenziazioni
+    local r, leggi, dest = crea({}, { indice = true, evidenziazioni = false, note = false }, nil, nil, nil, VOCI)
+    uguale(r.indice, 2, "senza annotazioni: le voci ci sono")
+    uguale(r.evidenziazioni, 0, "  nessuna evidenziazione")
+    verifica(not leggi("OEBPS/parergon-themes.xhtml"), "  nessun indice tematico")
+    verifica(verificaPython(dest), "  EPUB valido")
+    -- opzione spenta: le voci non entrano
+    local r2, leggi2 = crea(base, { indice = false }, nil, nil, nil, VOCI)
+    uguale(r2.indice, nil, "indice personale spento: nessuna voce")
+    verifica(not leggi2("OEBPS/testo/cap1.xhtml"):find("parergon-i-", 1, true), "  e nessuna àncora")
 end
 
 -- ---------------------------------------------------------------------------
@@ -287,10 +372,10 @@ sezione("file per la prova sul dispositivo (in italiano)")
 -- ---------------------------------------------------------------------------
 do
     i18n.configura{ modo = "it" }
-    local r, leggi, dest = crea(base, { indice = true, note_modo = "testo", frase_lettore = FRASE },
-        "Indice personale (annotated).epub", nil, " — indice personale")
-    verifica(leggi("OEBPS/parergon-index.xhtml"):find("<title>Indice personale</title>", 1, true), "pagina in italiano")
-    verifica(leggi("OEBPS/parergon-index.xhtml"):find(">Altre annotazioni <", 1, true), "«Altre annotazioni»")
+    local r, leggi, dest = crea(base, { indice = true, temi = true, note_modo = "testo", frase_lettore = FRASE },
+        "Indice personale (annotated).epub", nil, " — indice personale", VOCI)
+    verifica(leggi("OEBPS/parergon-index.xhtml"):find("<title>Indice personale</title>", 1, true), "indice personale in italiano")
+    verifica(leggi("OEBPS/parergon-themes.xhtml"):find("<title>Indice tematico</title>", 1, true), "indice tematico in italiano")
     verifica(verificaPython(dest), "EPUB valido")
     print("\n" .. copia.riepilogo(r))
     -- sotto-temi leggibili e nella TOC
@@ -302,10 +387,10 @@ do
     end
     sotto[1].note = "#viaggi/mare_aperto\nInizio celebre"
     sotto[3].note = "#arte/arte-moderna #viaggi"
-    local r2, leggi2, dest2 = crea(sotto, { indice = true, indice_toc_sottotemi = true },
+    local r2, leggi2, dest2 = crea(sotto, { temi = true, temi_toc_sottotemi = true },
         "Sotto-temi nella TOC (annotated).epub", nil, " — sotto-temi nella TOC")
     verifica(leggi2("OEBPS/nav.xhtml"):find(">mare aperto</a>", 1, true), "«mare aperto» nella TOC")
-    verifica(leggi2("OEBPS/parergon-index.xhtml"):find(">arte moderna <", 1, true), "«arte moderna» nell'indice")
+    verifica(leggi2("OEBPS/parergon-themes.xhtml"):find(">arte moderna <", 1, true), "«arte moderna» nell'indice")
     verifica(verificaPython(dest2), "EPUB valido")
     print("\n" .. copia.riepilogo(r2))
     i18n.configura{ modo = "en" }

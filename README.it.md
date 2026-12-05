@@ -22,8 +22,10 @@ Il nome viene dal greco *pàrergon*, «ciò che sta accanto all'opera».
   - nel testo, subito dopo il passo, tra parentesi quadre e se vuoi in corsivo;
   - a comparsa: un richiamo `[1]` nel testo porta alla nota, raccolta in una pagina «Note del
     lettore» in fondo al libro, con il link di ritorno al passo.
-- **Indice personale** in fondo al libro e nell'indice (TOC) del libro, organizzato per
-  temi che scrivi nelle note (vedi sotto).
+- **Indice personale**: i passi salienti che scegli mentre leggi, ciascuno con un titolo,
+  nell'ordine del libro. Funziona come un secondo indice del libro (vedi sotto).
+- **Indice tematico**: le annotazioni raggruppate per i temi che scrivi nelle note
+  (`#tema`), come l'indice analitico di un libro (vedi sotto).
 - **Nota di lettura** nel frontespizio, per esempio «Letto e annotato da Maria nel novembre
   2026». La frase si può modificare prima di creare la copia.
 - **Analisi** delle annotazioni senza modificare nulla: per ognuna dice dove si trova nel
@@ -63,11 +65,11 @@ gesto: *Parergon: scrivi le annotazioni nel libro*.
 1. Leggi e annota il libro in KOReader come al solito.
 2. Apri **Strumenti → Parergon → Crea la copia consolidata…**.
 3. Scegli che cosa scrivere nella copia: evidenziazioni, note (nel testo o a comparsa),
-   indice personale, nota di lettura, tutte le annotazioni o solo quelle con una nota.
-   Le scelte vengono ricordate.
+   indice personale, indice tematico, nota di lettura, tutte le annotazioni o solo quelle
+   con una nota. Le scelte vengono ricordate.
 4. Tocca **Crea**. Alla fine Parergon mostra un riepilogo e propone di aprire la copia.
 
-Le altre voci del menu sono **Analizza le annotazioni**, **Stile delle evidenziazioni**,
+Le altre voci del menu sono **Indice personale** (l'elenco delle tue voci), **Analizza le annotazioni**, **Stile delle evidenziazioni**,
 **Stile per colore**, **Colori**, **Richiamo delle note a comparsa** (sulla riga o in
 apice) e **Lingua**. La lingua è automatica (come KOReader), inglese o italiano.
 
@@ -77,7 +79,28 @@ Per vedere le note in una finestrella invece di saltare alla pagina delle note, 
 KOReader *Impostazioni → Tocchi e gesti → Collegamenti → Show footnotes in popup*. Di
 default l'opzione è spenta. Con l'opzione attiva, la nota compare in fondo alla pagina.
 
-## Indice personale e temi
+## Indice personale
+
+L'indice personale è un indice tutto tuo: i passi che vuoi ritrovare in fretta, ciascuno
+con un titolo.
+
+- **Aggiungere un passo:** selezionalo e scegli **Indice personale** nel menu che compare.
+  Dai un titolo alla voce (Parergon propone le prime parole del passo) e tocca
+  **Aggiungi**. Il passo non viene evidenziato.
+- **Modificare o togliere una voce:** seleziona di nuovo lo stesso passo, oppure apri
+  **Strumenti → Parergon → Indice personale**. L'elenco mostra le voci nell'ordine del
+  libro, con la pagina; toccandone una puoi andarci, cambiarne il titolo o toglierla.
+
+Nella copia, l'indice personale è una pagina in fondo al libro, con il titolo di ogni
+voce, il passo e il capitolo; il titolo porta al passo. Nell'indice del libro compare il
+ramo «Indice personale» con i titoli delle voci, che portano alla pagina. (Non portano
+direttamente ai passi: l'indice del libro deve restare nell'ordine di lettura, altrimenti
+KOReader sposta le voci.)
+
+Le voci si salvano con le altre impostazioni del libro (la cartella `.sdr`), non come
+annotazioni.
+
+## Indice tematico
 
 Nelle note puoi scrivere dei **temi** con il cancelletto attaccato alla parola:
 
@@ -92,18 +115,19 @@ Il passo che riprende il primo capitolo.
 - I temi non vengono mai scritti nel testo del libro: nella copia resta solo il commento.
 - Nell'indice trattini e trattini bassi diventano spazi: `#arte-greca` si legge «arte
   greca».
-- Una riga `# Titolo`, con lo spazio dopo il cancelletto, dà il titolo alla voce
-  dell'indice. Senza, il titolo è la prima riga del commento oppure l'inizio del passo.
-- Le annotazioni senza tema vanno in «Altre annotazioni». Se nessuna nota ha un tema,
-  l'indice è ordinato per capitolo.
+- Ogni voce mostra la prima riga del commento (oppure l'inizio del passo), il passo e il
+  capitolo. Le annotazioni senza tema non entrano nell'indice tematico.
 
-Puoi scegliere quali annotazioni mettere nell'indice (tutte, quelle con un tema, quelle
-con una nota) e se ordinare i temi alfabeticamente o nell'ordine del libro. Nell'indice
-del libro compaiono i temi e, se vuoi, anche i sotto-temi (opzione *Sotto-temi nell'indice
-del libro*).
+Puoi ordinare i temi alfabeticamente o nell'ordine del libro. Nell'indice del libro
+compaiono i temi e, se vuoi, anche i sotto-temi (opzione *Sotto-temi nell'indice del
+libro*).
 
 Se usi già un modo per scrivere `#tema` nelle note, per esempio una patch utente di
 KOReader, Parergon lo riconosce: la convenzione è la stessa.
+
+Fino alla versione 1.0 una riga `# Titolo` (cancelletto e spazio) nella nota dava il
+titolo alla voce dell'indice. Ora è una riga del commento come le altre, senza il
+cancelletto.
 
 ## Limiti noti
 

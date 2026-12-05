@@ -32,6 +32,7 @@ local frontespizio = require("parergon/frontespizio")
 local indice = require("parergon/indice")
 local note = require("parergon/note")
 local testo = require("parergon/testo")
+local xpointer = require("parergon/xpointer")
 local zipscrivi = require("parergon/zipscrivi")
 local _ = require("parergon/i18n")
 
@@ -114,15 +115,20 @@ Crea la copia consolidata.
   comprimi     — funzione di deflate grezzo, o nil
   suffisso     — testo da aggiungere al titolo, per esempio " (annotated)"
   rinomina     — funzione(da, a) facoltativa (predefinita: os.remove + os.rename)
+  voci_indice  — voci dell'indice personale (voci.lua), facoltative
   opzioni      — { evidenziazioni = bool, note = bool, filtro = "tutte" | "con_nota",
                    note_modo = "testo" | "comparsa", corsivo = bool,
-                   indice = bool, indice_criterio = "tutte" | "con_tema" | "con_nota",
-                   indice_ordine = "alfabetico" | "posizione",
-                   indice_toc_sottotemi = bool (sotto-temi anche nella TOC; predefinito no),
+                   indice = bool (indice personale, dalle voci_indice),
+                   temi = bool (indice tematico, dai #temi delle note),
+                   temi_ordine = "alfabetico" | "posizione",
+                   temi_toc_sottotemi = bool (sotto-temi anche nella TOC; predefinito no),
                    frase_lettore = testo della nota di lettura nel frontespizio, o nil }
-                 (predefinito: tutto attivo, tutte le annotazioni, note nel testo in corsivo)
+                 (predefinito: evidenziazioni e note nel testo in corsivo, tutte le
+                  annotazioni; indici e nota di lettura solo se richiesti)
 @return rapporto { destinazione, consolidate, evidenziazioni, note, escluse,
-                   saltate = { {ann, codice, motivo} }, nuovo_id }
+                   saltate = { {ann, codice, motivo} }, nuovo_id,
+                   indice (voci dell'indice personale), indice_saltate,
+                   temi_voci, temi_gruppi (indice tematico) }
         oppure nil e messaggio d'errore
 ]]
 function M.crea(p)
@@ -134,7 +140,8 @@ function M.crea(p)
     local con_note = opz.note ~= false
     local solo_con_nota = opz.filtro == "con_nota"
     local a_comparsa = opz.note_modo == "comparsa" -- note a comparsa invece che nel testo
-    local con_indice = opz.indice == true
+    local con_indice = opz.indice == true -- indice personale
+    local con_temi = opz.temi == true     -- indice tematico
 
     local arch, aerr = zip.apri(p.originale)
     if not arch then return nil, aerr end
@@ -169,6 +176,7 @@ function M.crea(p)
     local ris, err = analisi.analizza{
         lettore = p.lettore, annotazioni = scelte,
         versione_dom = p.versione_dom, prefisso = p.prefisso,
+        voci_indice = con_indice and p.voci_indice or nil,
     }
     if not ris then return nil, err end
     local libro = ris.libro
@@ -196,12 +204,28 @@ function M.crea(p)
             salta(e, e.esito.codice or "assente", e.esito.motivo)
         end
     end
+    -- voci dell'indice personale, per file: diventano àncore vuote davanti al passo
+    local perFileIndice = {}
+    local saltate_indice = 0
+    for __, e in ipairs(ris.esiti_indice or {}) do
+        local f = e.esito.ok and e.voce.percorso
+        if f and not cifr.offuscati[f] then
+            if not perFile[f] and not perFileIndice[f] then ordineFile[#ordineFile + 1] = f end
+            perFileIndice[f] = perFileIndice[f] or {}
+            table.insert(perFileIndice[f], e)
+        else
+            saltate_indice = saltate_indice + 1
+            salta(e, "indice", _.trf("personal index entry: %s",
+                e.esito.ok and _("the file is encrypted") or tostring(e.esito.motivo)))
+        end
+    end
 
     -- pagina «Note del lettore» (solo per le note a comparsa)
     local pagina_nome = nomeLibero(arch, libro.base, "parergon-notes", "xhtml")
     local pagina_id = idLibero(libro, "parergon-notes")
     local voci_pagina, num_nota = {}, 0
-    local voci_indice = {} -- annotazioni scritte nella copia, per l'indice personale
+    local voci_temi = {}     -- annotazioni scritte nella copia, per l'indice tematico
+    local voci_personali = {} -- voci dell'indice personale con la loro àncora
 
     local modificati, usate, giaUsata = {}, {}, {}
     local usa_note, usa_richiami = false, false
@@ -209,8 +233,8 @@ function M.crea(p)
     for __, f in ipairs(ordineFile) do
         local src = p.lettore.leggi(f)
         local doc = src and xmltok.analizza(src)
-        local accettate = perFile[f]
-        if con_evid then
+        local accettate = perFile[f] or {}
+        if con_evid and perFile[f] then
             -- le sovrapposizioni contano solo se si avvolge il testo
             local scartate
             accettate, scartate = riscrivi.senzaSovrapposizioni(perFile[f])
@@ -220,7 +244,7 @@ function M.crea(p)
             -- quella che la contiene: dentro sarebbe sottolineata anche lei.
             local assorbite = {}
             for __, s in ipairs(scartate) do
-                if s.codice == "contenuta" and s.contenitore and (con_note or con_indice)
+                if s.codice == "contenuta" and s.contenitore and (con_note or con_temi)
                         and not note.analizza(s.ann).vuota then
                     s.assorbita = true
                     assorbite[#assorbite + 1] = s
@@ -283,9 +307,9 @@ function M.crea(p)
                     scritto = true
                 end
             end
-            if con_indice then
-                -- l'indice ha bisogno di un'àncora sul passo: con le evidenziazioni è
-                -- l'id del primo span, altrimenti uno span vuoto (scritto per esteso:
+            if con_temi and #note.analizza(e.ann).temi > 0 then
+                -- l'indice tematico ha bisogno di un'àncora sul passo: con le evidenziazioni
+                -- è l'id del primo span, altrimenti uno span vuoto (scritto per esteso:
                 -- crengine legge i file con un parser HTML, che non capisce <span/>)
                 if not con_evid or e.assorbita then
                     inserimenti[#inserimenti + 1] = { pos = e.esito.segmenti[1].s,
@@ -297,6 +321,17 @@ function M.crea(p)
                 efficaci[#efficaci + 1] = e
                 if e.assorbita then assorbite_f = assorbite_f + 1 end
             end
+        end
+        -- indice personale: un'àncora vuota davanti a ogni passo scelto, prima delle
+        -- aperture delle evidenziazioni nello stesso punto (ordine 0)
+        local personali_f = {}
+        for __, e in ipairs(perFileIndice[f] or {}) do
+            local id = "parergon-i-" .. (#voci_personali + #personali_f + 1)
+            inserimenti[#inserimenti + 1] = { pos = e.esito.segmenti[1].s,
+                testo = '<span id="' .. id .. '"></span>', peso = 2, ordine = 0 }
+            local x0 = xpointer.analizza(e.ann.pos0)
+            personali_f[#personali_f + 1] = { id = id, file = f, voce = e.ann, e = e,
+                frammento = x0 and x0.frammento or 0, inizio = e.esito.inizio }
         end
         if #voci_f > 0 and not epub2 then
             -- epub:type richiede il prefisso dichiarato (i file EPUB 2 di solito non lo hanno)
@@ -325,16 +360,20 @@ function M.crea(p)
                     if a_comparsa then usa_richiami = true else usa_note = true end
                 end
                 for __, v in ipairs(voci_f) do voci_pagina[#voci_pagina + 1] = v end
-                if con_indice then
+                if con_temi then
                     for __, e in ipairs(efficaci) do
-                        voci_indice[#voci_indice + 1] = { id = e.id, file = f, ann = e.ann }
+                        voci_temi[#voci_temi + 1] = { id = e.id, file = f, ann = e.ann }
                     end
                 end
+                for __, v in ipairs(personali_f) do voci_personali[#voci_personali + 1] = v end
             else
                 -- il file resta invariato: i numeri delle sue note tornano disponibili
                 num_nota = num_iniziale
-                for __, e in ipairs(efficaci) do
-                    salta(e, "struttura", _.trf("the file could not be modified safely (%s)", tostring(verr)))
+                local motivo = _.trf("the file could not be modified safely (%s)", tostring(verr))
+                for __, e in ipairs(efficaci) do salta(e, "struttura", motivo) end
+                for __, v in ipairs(personali_f) do
+                    saltate_indice = saltate_indice + 1
+                    salta(v.e, "struttura", _.trf("personal index entry: %s", motivo))
                 end
             end
         end
@@ -352,18 +391,46 @@ function M.crea(p)
         ins_opf[#ins_opf + 1] = s
     end
 
-    -- indice personale: pagina in fondo al libro e ramo separato nella TOC
+    -- indice personale: pagina in fondo al libro e ramo nella TOC con una voce per passo,
+    -- nell'ordine del libro (come il sommario dell'autore). Le voci della TOC portano
+    -- alla pagina, non al passo: la TOC deve restare nell'ordine di lettura (indice.lua)
     local usa_indice = false
-    if con_indice and #voci_indice > 0 then
-        local struttura = indice.costruisci(voci_indice, { criterio = opz.indice_criterio, ordine = opz.indice_ordine })
+    if con_indice and #voci_personali > 0 then
+        table.sort(voci_personali, function(a, b)
+            if a.frammento ~= b.frammento then return a.frammento < b.frammento end
+            return a.inizio < b.inizio
+        end)
+        local nome = nomeLibero(arch, libro.base, "parergon-index", "xhtml")
+        local id = idLibero(libro, "parergon-index")
+        local titolo = _("Personal index")
+        local xhtml, toc_voci = indice.paginaPersonale(voci_personali, {
+            titolo = titolo, lingua = lingua, css = epub.relativo(nome, css_nome),
+            nome_pagina = nome, relativo = epub.relativo, epub2 = epub2,
+        })
+        nuovi[#nuovi + 1] = { nome, xhtml }
+        voci_manifest[#voci_manifest + 1] = { id = id, href = epub.relativo(libro.opf, nome), tipo = "application/xhtml+xml" }
+        inFondoAlloSpine(id)
+        local ramo = { titolo = titolo, pagina = nome, figli = {} }
+        for __, t in ipairs(toc_voci) do
+            ramo.figli[#ramo.figli + 1] = { titolo = t.titolo, pagina = nome, frammento = t.href }
+        end
+        rami_toc[#rami_toc + 1] = ramo
+        rapporto.indice = #voci_personali
+        usa_indice = true
+    end
+    if saltate_indice > 0 then rapporto.indice_saltate = saltate_indice end
+
+    -- indice tematico: pagina in fondo al libro e ramo nella TOC con i temi
+    if con_temi and #voci_temi > 0 then
+        local struttura = indice.costruisci(voci_temi, { ordine = opz.temi_ordine })
         if struttura.n > 0 then
-            local nome = nomeLibero(arch, libro.base, "parergon-index", "xhtml")
-            local id = idLibero(libro, "parergon-index")
-            local titolo = _("Personal index")
+            local nome = nomeLibero(arch, libro.base, "parergon-themes", "xhtml")
+            local id = idLibero(libro, "parergon-themes")
+            local titolo = _("Thematic index")
             local xhtml, gruppi = indice.pagina(struttura, {
                 titolo = titolo, lingua = lingua, css = epub.relativo(nome, css_nome),
                 nome_pagina = nome, relativo = epub.relativo,
-                sottotemi_toc = opz.indice_toc_sottotemi == true, epub2 = epub2,
+                sottotemi_toc = opz.temi_toc_sottotemi == true, epub2 = epub2,
             })
             nuovi[#nuovi + 1] = { nome, xhtml }
             voci_manifest[#voci_manifest + 1] = { id = id, href = epub.relativo(libro.opf, nome), tipo = "application/xhtml+xml" }
@@ -376,8 +443,8 @@ function M.crea(p)
             end
             for __, g in ipairs(gruppi) do ramo.figli[#ramo.figli + 1] = ramoDi(g) end
             rami_toc[#rami_toc + 1] = ramo
-            rapporto.indice = struttura.n
-            rapporto.indice_gruppi = #gruppi
+            rapporto.temi_voci = struttura.n
+            rapporto.temi_gruppi = #gruppi
             usa_indice = true
         end
     end
@@ -573,7 +640,10 @@ function M.riepilogo(rapporto)
         righe[#righe + 1] = _.trf("Highlights inside another one (note and themes kept): %d", rapporto.assorbite)
     end
     if rapporto.indice then
-        righe[#righe + 1] = _.trf("Personal index: %d entries in %d groups", rapporto.indice, rapporto.indice_gruppi or 0)
+        righe[#righe + 1] = _.trf("Personal index entries: %d", rapporto.indice)
+    end
+    if rapporto.temi_voci then
+        righe[#righe + 1] = _.trf("Thematic index: annotations %d, themes %d", rapporto.temi_voci, rapporto.temi_gruppi or 0)
     end
     if rapporto.lettore then
         righe[#righe + 1] = rapporto.lettore.dove == "frontespizio"

@@ -6,8 +6,11 @@ Ultimo aggiornamento: **05/12/2026**.
 «Unreleased» del CHANGELOG). L'indice personale si costruisce selezionando il testo
 (pulsante *Indice personale*); i `#temi` danno l'**indice tematico**; `# Titolo` non esiste
 più. Vedi `03-decisioni.md` e `06-fase5.md`. Tutti i test passano, epubcheck 11/11.
+Aggiunto anche *Aggiorna la copia* (dalla copia apre l'originale e la ricrea) e la pulizia
+delle annotazioni rimaste nella copia sostituita.
 **Da provare sul Kindle:** copiare `parergon.koplugin` e verificare il pulsante nel menu
-della selezione, l'elenco con *Vai*, e una copia con i due indici.
+della selezione, l'elenco con *Vai*, una copia con i due indici e *Aggiorna la copia*
+partendo dalla copia aperta.
 
 **23/11/2026: il plugin è stato rinominato da Marginalia a Parergon**, perché il nome era già
 usato da due plugin KOReader. Sono cambiati la cartella `parergon.koplugin`, le impostazioni
@@ -35,9 +38,9 @@ python test/crea_epub.py && python test/crea_epub.py --store && python test/crea
 luajit test/esegui.lua           # 188 verifiche
 luajit test/esegui_fase3.lua     #  86
 luajit test/esegui_fase4.lua     # 103
-luajit test/esegui_fase5.lua     # 122
+luajit test/esegui_fase5.lua     # 131
 luajit test/simula_koreader.lua  # interfaccia completa con finti moduli KOReader
-python tools/estrai_frasi.py --check   # traduzione italiana: 166/166
+python tools/estrai_frasi.py --check   # traduzione italiana: 168/168
 python tools/epubcheck.py <percorso di epubcheck.jar>   # 11/11 senza errori né avvisi
 ```
 Servono LuaJIT 2.1 (`luajit` nel PATH), Python 3 e, per epubcheck, Java.

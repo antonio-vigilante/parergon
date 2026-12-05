@@ -10,6 +10,9 @@
 - **Thematic index.** The index by `#themes` is now called *Thematic index* and contains
   only annotations with a theme ("Other annotations" and the grouping by chapter are gone,
   and so is the choice All / With a #theme / With a note).
+- **Update the copy**, from the open copy: Parergon opens the original and creates the
+  copy again with the saved choices. When a copy is replaced, the annotations made on the
+  old copy are deleted (after a warning), because their positions no longer match.
 - A note line `# Title` no longer gives an index entry its title: it is an ordinary line
   of the comment, without the hash sign.
 

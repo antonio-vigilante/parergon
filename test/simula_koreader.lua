@@ -17,6 +17,7 @@ local impostazioni = { language = "en_US" }
 G_reader_settings = { -- luacheck: ignore
     readSetting = function(_, k) return impostazioni[k] end,
     saveSetting = function(_, k, v) impostazioni[k] = v end,
+    delSetting = function(_, k) impostazioni[k] = nil end,
 }
 
 local mostrati = {}
@@ -49,11 +50,18 @@ modulo("ui/uimanager", {
     show = function(_, w) mostrati[#mostrati + 1] = w end,
     close = function() end,
     forceRePaint = function() end,
+    nextTick = function(_, f) f() end,
 })
 -- sidecar finti: la copia esistente ha 3 annotazioni proprie
+-- (le chiavi cancellate dal sidecar della copia vengono registrate)
+local cancellate_copia = {}
 modulo("docsettings", {
     hasSidecarFile = function(_, p) return p:find("(annotated)", 1, true) ~= nil end,
-    open = function() return { readSetting = function(_, k) if k == "annotations" then return { {}, {}, {} } end end } end,
+    open = function() return {
+        readSetting = function(_, k) if k == "annotations" then return { {}, {}, {} } end end,
+        delSetting = function(_, k) cancellate_copia[k] = true end,
+        flush = function() cancellate_copia.flush = true end,
+    } end,
 })
 -- ffi/archiver non esiste fuori da KOReader: il plugin deve funzionare lo stesso
 package.preload["ffi/archiver"] = function() error("modulo non disponibile") end
@@ -311,7 +319,48 @@ ui.document.file = "test/uscita/Simulazione (annotated).epub"
 mostrati = {}
 voce("Create consolidated copy").callback()
 assert(mostrati[#mostrati].text:find("already an annotated copy", 1, true), "manca l'avviso sulla copia")
+assert(mostrati[#mostrati].ok_text == "Update the copy", "l'avviso deve proporre di aggiornare la copia")
 print("avviso su copia già annotata: ok")
+
+-- «Aggiorna la copia» dalla copia: apre l'originale e lì ricrea la copia
+ui.document.file = libro
+assert(not voce("Update the copy").enabled_func(), "«Update the copy» solo nelle copie")
+ui.document.file = "test/uscita/Simulazione (annotated).epub"
+assert(voce("Update the copy").enabled_func(), "«Update the copy» attiva nella copia")
+aperto = nil
+voce("Update the copy").callback()
+assert(aperto == libro, "deve aprire l'originale: " .. tostring(aperto))
+assert(impostazioni.parergon_update_pending and impostazioni.parergon_update_pending.copia
+    == "test/uscita/Simulazione (annotated).epub", "aggiornamento in sospeso non salvato")
+-- KOReader apre l'originale: nuova istanza del plugin, evento ReaderReady
+ui.document.file = libro
+local plugin2 = Parergon:new{ ui = ui }
+mostrati = {}
+cancellate_copia = {}
+plugin2:onReaderReady()
+assert(impostazioni.parergon_update_pending == nil, "l'aggiornamento in sospeso va tolto")
+local sostituisci = mostrati[#mostrati]
+assert(sostituisci.tipo == "ConfirmBox" and sostituisci.text:find("will be deleted", 1, true),
+    "la copia ha annotazioni proprie: prima va chiesto")
+sostituisci.ok_callback()
+local fine3 = mostrati[#mostrati]
+assert(fine3.tipo == "ConfirmBox" and fine3.text:find("Highlights written into the copy: 14", 1, true),
+    "copia non ricreata: " .. tostring(fine3.text))
+assert(cancellate_copia.annotations and cancellate_copia.parergon_index and cancellate_copia.flush,
+    "le annotazioni della copia vecchia vanno cancellate")
+fine3.ok_callback()
+assert(aperto == "test/uscita/Simulazione (annotated).epub", "la copia aggiornata si riapre")
+-- un altro libro aperto: l'aggiornamento in sospeso non lo riguarda
+impostazioni.parergon_update_pending = { originale = "altro.epub", copia = "x" }
+mostrati = {}
+plugin2:onReaderReady()
+assert(#mostrati == 0 and impostazioni.parergon_update_pending == nil, "aggiornamento per un altro libro: ignorato")
+-- copia senza originale nella cartella
+ui.document.file = "test/uscita/Senza originale (annotated).epub"
+mostrati = {}
+plugin2:aggiornaCopia()
+assert(mostrati[#mostrati].text:find("was not found in the same folder", 1, true), "manca l'avviso sull'originale assente")
+print("aggiorna la copia dalla copia: ok")
 ui.document.file = libro
 
 -- versione di KOReader senza ReaderAnnotation
@@ -328,7 +377,7 @@ assert(lingue[3].text == "Italiano", "la terza voce del menu Lingua deve essere 
 lingue[3].callback()
 assert(impostazioni.parergon_language == "it", "la lingua scelta deve essere salvata")
 assert(voce("Indice personale").text_func() == "Indice personale (1)", "voce dell'indice in italiano")
-assert(menu_items.parergon.sub_item_table[3].text_func() == "Analizza le annotazioni (non modifica nulla)",
+assert(menu_items.parergon.sub_item_table[4].text_func() == "Analizza le annotazioni (non modifica nulla)",
     "il menu deve passare all'italiano")
 mostrati = {}
 plugin:avviaAnalisi()

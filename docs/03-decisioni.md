@@ -142,3 +142,22 @@ L'utente trovava poco chiara la sovrapposizione fra voci d'indice (`# Titolo`) e
 - **Opzioni ricordate.** `indice` ora è l'indice personale; `temi`, `temi_ordine`,
   `temi_toc_sottotemi` l'indice tematico. Le vecchie `indice_ordine` e
   `indice_toc_sottotemi` vengono riprese una volta; `indice_criterio` si scarta.
+
+## Aggiorna la copia (05/12/2026)
+L'utente chiedeva se si può continuare a modificare un EPUB dopo aver creato la copia.
+Scelta la versione semplice: **l'originale resta il libro di lavoro**, la copia si rigenera.
+- **Aggiorna la copia**, voce del menu Parergon attiva solo nelle copie (marcatore
+  nell'OPF), e pulsante nell'avviso «è già una copia». Trova l'originale nella stessa
+  cartella togliendo « (annotated)» o « (annotato)» (suffissi di tutte le lingue
+  dell'interfaccia, `i18n.traduci`; estensione `.epub` o `.EPUB`).
+- Serve **aprire l'originale** (`switchDocument`): crengine calcola il prefisso e il testo
+  mancante sul libro caricato, e prima della 2025.08 senza `ffi/archiver` le voci
+  compresse si leggono solo dal documento aperto. L'aggiornamento resta in sospeso in
+  `parergon_update_pending` = { originale, copia } e parte in `onReaderReady`, con le
+  opzioni salvate e senza la finestra; si ricrea il file della copia di partenza.
+- **Annotazioni fatte sulla copia:** non vengono riportate. Dopo la sostituzione si
+  cancellano dal sidecar della copia (`annotations`, `highlight`, `bookmarks`,
+  `parergon_index`), perché KOReader le riassocerebbe al file nuovo con posizioni del
+  testo vecchio. Prima l'avviso, che ora dice che verranno cancellate.
+- Scartata per ora la versione completa (annotare anche la copia, riportando le
+  annotazioni nella copia nuova grazie a un elenco degli inserimenti salvato nella copia).

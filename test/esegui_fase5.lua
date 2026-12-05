@@ -327,6 +327,23 @@ do
 end
 
 -- ---------------------------------------------------------------------------
+sezione("copia.lua — originale di una copia («Aggiorna la copia»)")
+-- ---------------------------------------------------------------------------
+do
+    local c = copia.candidatiOriginale("/libri/Il viaggio (annotated).epub", { "annotated", "annotato" })
+    uguale(table.concat(c, "|"), "/libri/Il viaggio.epub|/libri/Il viaggio.EPUB", "copia in inglese: nome senza suffisso")
+    c = copia.candidatiOriginale("D:\\libri\\Il viaggio (Annotato).epub", { "annotated", "annotato" })
+    uguale(c[1], "D:\\libri\\Il viaggio.epub", "copia in italiano, maiuscole diverse, percorso Windows")
+    uguale(#copia.candidatiOriginale("/libri/Il viaggio.epub", { "annotated", "annotato" }), 0, "un libro qualsiasi: nessun originale")
+    uguale(#copia.candidatiOriginale("/libri/ (annotated).epub", { "annotated" }), 0, "nome fatto solo del suffisso: nessun originale")
+    uguale(#copia.candidatiOriginale("/libri/x (annotated).epub", { "annotated", "annotated" }), 2, "suffissi ripetuti: niente doppioni")
+    uguale(i18n.traduci("it", "annotated"), "annotato", "traduzione in una lingua data")
+    uguale(i18n.traduci("en", "annotated"), "annotated", "  inglese: la frase stessa")
+    uguale(i18n.traduci("xx", "annotated"), nil, "  lingua senza file: nil")
+    uguale(i18n.tr("annotated"), "annotated", "  la lingua dell'interfaccia non cambia")
+end
+
+-- ---------------------------------------------------------------------------
 sezione("frontespizio.lua — nota di lettura")
 -- ---------------------------------------------------------------------------
 local FRASE = "Letto e annotato da Maria Rossi nel novembre 2026"

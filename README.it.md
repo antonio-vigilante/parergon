@@ -33,8 +33,12 @@ Il nome viene dal greco *pàrergon*, «ciò che sta accanto all'opera».
 
 La copia si chiama `Titolo (annotato).epub` e sta nella stessa cartella dell'originale.
 Ha un identificatore proprio, così le applicazioni di lettura non la confondono con
-l'originale. Se ricrei la copia, quella nuova sostituisce la precedente. Parergon ti
-avvisa se la vecchia copia contiene annotazioni fatte direttamente su di essa.
+l'originale. Continua ad annotare l'**originale**: è il libro su cui lavori, e la copia nasce da lì.
+Se ricrei la copia, quella nuova sostituisce la precedente. Se hai aperto la copia,
+**Strumenti → Parergon → Aggiorna la copia** fa tutto in un passo: Parergon apre
+l'originale, ricrea la copia con le scelte salvate e propone di riaprirla. Le annotazioni
+fatte direttamente sulla copia non vengono riprese: Parergon ti avvisa e, quando la copia
+viene sostituita, le cancella, perché nella copia nuova sarebbero nel punto sbagliato.
 
 ## Requisiti
 

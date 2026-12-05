@@ -32,8 +32,12 @@ The name comes from the Greek *parergon*, "what stands beside the work".
 
 The copy is called `Title (annotated).epub` and is saved in the same folder as the
 original. It has its own identifier, so reading apps do not mix it up with the original.
-When you create the copy again, the new one replaces the old one. Parergon warns you if
-the old copy has annotations made directly on it.
+Keep annotating the **original**: it is your working book, and the copy is made from it.
+When you create the copy again, the new one replaces the old one. If the copy is open,
+**Tools → Parergon → Update the copy** does it in one step: Parergon opens the original,
+creates the copy again with your saved choices and offers to open it. Annotations made
+directly on the copy are not carried over: Parergon warns you, and deletes them when the
+copy is replaced, because their positions would be wrong in the new copy.
 
 ## Requirements
 

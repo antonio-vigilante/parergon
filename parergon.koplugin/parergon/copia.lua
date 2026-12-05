@@ -73,6 +73,28 @@ function M.percorsoCopia(originale, suffisso)
 end
 
 --[[--
+Percorsi possibili dell'originale di una copia: il nome senza « (suffisso)», con
+l'estensione in minuscolo o in maiuscolo. I suffissi sono quelli delle lingue
+dell'interfaccia, perché la copia può essere stata creata in un'altra lingua.
+@return lista di percorsi (vuota se il nome non finisce con nessun suffisso)
+]]
+function M.candidatiOriginale(percorso, suffissi)
+    local cartella, nome = percorso:match("^(.*[/\\])([^/\\]+)$")
+    if not cartella then cartella, nome = "", percorso end
+    local out, visti = {}, {}
+    for __, suffisso in ipairs(suffissi) do
+        local coda = " (" .. suffisso .. ").epub"
+        if not visti[coda] and #nome > #coda and nome:sub(-#coda):lower() == coda:lower() then
+            visti[coda] = true
+            local base = nome:sub(1, -#coda - 1)
+            out[#out + 1] = cartella .. base .. ".epub"
+            out[#out + 1] = cartella .. base .. ".EPUB"
+        end
+    end
+    return out
+end
+
+--[[--
 Verifica un archivio appena scritto.
 @return true, oppure false e motivo
 ]]

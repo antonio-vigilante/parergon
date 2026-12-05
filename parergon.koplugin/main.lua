@@ -50,6 +50,7 @@ local IMPOSTAZIONE_LINGUA = "parergon_language"   -- "auto", "en", "it"
 local IMPOSTAZIONE_STILE = "parergon_style"       -- { forma, per_colore, colori }
 local IMPOSTAZIONE_OPZIONI = "parergon_options"   -- finestra di consolidamento
 local IMPOSTAZIONE_NOME = "parergon_reader_name"  -- nome per la nota di lettura
+local IMPOSTAZIONE_AGGIORNA = "parergon_update_pending" -- «Aggiorna la copia»: { originale, copia }
 
 local Parergon = WidgetContainer:extend{
     name = "parergon",
@@ -450,6 +451,12 @@ function Parergon:addToMainMenu(menu_items)
                 callback = function() self:creaCopia() end,
             },
             {
+                -- solo quando è aperta una copia: la ricrea dall'originale
+                text_func = function() return _("Update the copy") end,
+                enabled_func = function() return self:isEpub() and self:eCopiaParergon() end,
+                callback = function() self:aggiornaCopia() end,
+            },
+            {
                 text_func = function() return _("Analyze annotations (changes nothing)") end,
                 enabled_func = function() return self:isEpub() end,
                 callback = function() self:avviaAnalisi() end,
@@ -636,30 +643,54 @@ local function nomeFile(percorso)
     return percorso:match("([^/\\]+)$") or percorso
 end
 
---- Il libro aperto è già una copia prodotta da Parergon? (marcatore nell'OPF)
+--- Il libro aperto è già una copia prodotta da Parergon? (marcatore nell'OPF; il
+--- risultato si ricorda, perché il menu lo chiede a ogni apertura)
 function Parergon:eCopiaParergon()
+    local file = self.ui.document and self.ui.document.file
+    if self._copia_di == file then return self._e_copia end
     local ok, risultato = pcall(function()
-        local lettore = self:creaLettore(self.ui.document.file)
+        local lettore = self:creaLettore(file)
         if not lettore then return false end
         local libro = epub.leggi(lettore)
         lettore.chiudi()
         return libro and pacchetto.marcatore(libro) ~= nil
     end)
-    return ok and risultato == true
+    self._copia_di, self._e_copia = file, ok and risultato == true
+    return self._e_copia
 end
 
 --[[--
 Annotazioni fatte direttamente su una copia già esistente (nel suo sidecar).
-Andrebbero perse o fuori posto sostituendo la copia: lo diciamo prima.
+Sostituendo la copia si cancellano (pulisciSidecar): lo diciamo prima.
 ]]
 local function annotazioniProprie(percorso)
     local ok, n = pcall(function()
         local DocSettings = require("docsettings")
         if not DocSettings:hasSidecarFile(percorso) then return 0 end
-        local a = DocSettings:open(percorso):readSetting("annotations")
-        return type(a) == "table" and #a or 0
+        local ds = DocSettings:open(percorso)
+        local a = ds:readSetting("annotations")
+        local v = ds:readSetting("parergon_index")
+        return (type(a) == "table" and #a or 0) + (type(v) == "table" and #v or 0)
     end)
     return ok and n or 0
+end
+
+--[[--
+Toglie dal sidecar della copia appena sostituita le annotazioni e le voci dell'indice
+fatte sulla copia vecchia: le loro posizioni si riferiscono al testo vecchio e nella
+copia nuova finirebbero nel punto sbagliato. Il resto (pagina, impostazioni) resta.
+]]
+local function pulisciSidecar(percorso)
+    pcall(function()
+        local DocSettings = require("docsettings")
+        if not DocSettings:hasSidecarFile(percorso) then return end
+        local ds = DocSettings:open(percorso)
+        -- "highlight" e "bookmarks": formato delle versioni di KOReader prima della 2024.07
+        for __, k in ipairs({ "annotations", "highlight", "bookmarks", "parergon_index" }) do
+            ds:delSetting(k)
+        end
+        ds:flush()
+    end)
 end
 
 --- Primo passo: conferma, con il nome della copia e il numero di sottolineature.
@@ -669,20 +700,82 @@ function Parergon:creaCopia()
         UIManager:show(InfoMessage:new{ text = MESSAGGIO_VERSIONE() })
         return
     end
+    if self:eCopiaParergon() then
+        UIManager:show(ConfirmBox:new{
+            text = _("This book is already an annotated copy made by Parergon.\n\nTo update it, annotate the original book and create the copy again from the original: the new copy will replace this one."),
+            ok_text = _("Update the copy"),
+            ok_callback = function() self:aggiornaCopia() end,
+            other_buttons = {{{
+                text = _("Continue anyway"),
+                callback = function() self:confermaCopia(#analisi.sottolineature(annotazioni)) end,
+            }}},
+        })
+        return
+    end
     local n = #analisi.sottolineature(annotazioni)
     if n == 0 and #self:vociIndice() == 0 then
         UIManager:show(InfoMessage:new{ text = _("This book has no highlights and no personal index entries to write into the copy.") })
         return
     end
-    if self:eCopiaParergon() then
-        UIManager:show(ConfirmBox:new{
-            text = _("This book is already an annotated copy made by Parergon.\n\nTo update it, annotate the original book and create the copy again from the original: the new copy will replace this one."),
-            ok_text = _("Continue anyway"),
-            ok_callback = function() self:confermaCopia(n) end,
-        })
+    self:confermaCopia(n)
+end
+
+--- Originale della copia aperta, cercato nella stessa cartella, o nil.
+function Parergon:originaleDellaCopia()
+    local suffissi = { _("annotated") }
+    for __, l in ipairs(_.DISPONIBILI) do
+        local s = _.traduci(l[1], "annotated")
+        if s then suffissi[#suffissi + 1] = s end
+    end
+    for __, p in ipairs(copia.candidatiOriginale(self.ui.document.file, suffissi)) do
+        if esiste(p) then return p end
+    end
+end
+
+--[[--
+«Aggiorna la copia», dalla copia aperta: apre l'originale e lì ricrea la copia con le
+opzioni ricordate. Serve l'originale aperto: crengine calcola le posizioni delle
+annotazioni sul libro che ha caricato.
+]]
+function Parergon:aggiornaCopia()
+    local originale = self:originaleDellaCopia()
+    if not originale then
+        UIManager:show(InfoMessage:new{ text = _.trf("The original of %s was not found in the same folder.\n\nOpen the original book and create the copy again from there.",
+            nomeFile(self.ui.document.file)) })
         return
     end
-    self:confermaCopia(n)
+    G_reader_settings:saveSetting(IMPOSTAZIONE_AGGIORNA, { originale = originale, copia = self.ui.document.file })
+    self.ui:switchDocument(originale)
+end
+
+--- All'apertura di un libro: se c'è un aggiornamento in sospeso per questo libro, lo esegue.
+function Parergon:onReaderReady()
+    local attesa = G_reader_settings:readSetting(IMPOSTAZIONE_AGGIORNA)
+    if type(attesa) ~= "table" then return end
+    G_reader_settings:delSetting(IMPOSTAZIONE_AGGIORNA)
+    if attesa.originale ~= (self.ui.document and self.ui.document.file) then return end
+    UIManager:nextTick(function() self:eseguiAggiornamento(attesa.copia) end)
+end
+
+--- Ricrea la copia `destinazione` dall'originale aperto, senza la finestra delle opzioni.
+function Parergon:eseguiAggiornamento(destinazione)
+    if not self:annotazioni() then
+        UIManager:show(InfoMessage:new{ text = MESSAGGIO_VERSIONE() })
+        return
+    end
+    local o = self:opzioniCopia()
+    local function procedi()
+        if annotazioniProprie(destinazione) > 0 then
+            self:verificaDestinazione(destinazione, o)
+        else
+            self:eseguiCopia(destinazione, o)
+        end
+    end
+    if o.lettore then
+        self:chiediFraseLettore(function(frase) o.frase_lettore = frase procedi() end)
+    else
+        procedi()
+    end
 end
 
 --- Opzioni della finestra di consolidamento, ricordate fra un uso e l'altro.
@@ -858,7 +951,7 @@ function Parergon:verificaDestinazione(destinazione, o)
     local testo_conf = _.trf("A consolidated copy already exists:\n\n%s\n\nReplace it?", nomeFile(destinazione))
     local proprie = annotazioniProprie(destinazione)
     if proprie > 0 then
-        testo_conf = testo_conf .. "\n\n" .. _.trf("Warning: the existing copy has %d annotations made directly on it. They are not part of the original and will not be kept in the new copy.", proprie)
+        testo_conf = testo_conf .. "\n\n" .. _.trf("Warning: the existing copy has %d annotations made directly on it. They are not part of the original and will be deleted: the copy is made only from the annotations of the original.", proprie)
     end
     UIManager:show(ConfirmBox:new{
         text = testo_conf,
@@ -914,6 +1007,8 @@ function Parergon:eseguiCopia(destinazione, opzioni)
         UIManager:show(InfoMessage:new{ text = _.trf("The consolidated copy was not created:\n%s", tostring(msg)) })
         return
     end
+    -- le annotazioni della copia vecchia non valgono per la nuova
+    pulisciSidecar(destinazione)
     local testo_dettagli = dettagli(rapporto)
     salvaRapporto(testo_dettagli)
     UIManager:show(ConfirmBox:new{

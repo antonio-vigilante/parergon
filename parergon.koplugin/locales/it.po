@@ -447,8 +447,14 @@ msgstr "Questo libro è già una copia annotata creata da Parergon.\n\nPer aggio
 msgid "Continue anyway"
 msgstr "Continua comunque"
 
-msgid "Warning: the existing copy has %d annotations made directly on it. They are not part of the original and will not be kept in the new copy."
-msgstr "Attenzione: la copia esistente ha %d annotazioni fatte direttamente su di essa. Non fanno parte dell'originale e non verranno conservate nella nuova copia."
+msgid "Warning: the existing copy has %d annotations made directly on it. They are not part of the original and will be deleted: the copy is made only from the annotations of the original."
+msgstr "Attenzione: la copia esistente ha %d annotazioni fatte direttamente su di essa. Non fanno parte dell'originale e verranno cancellate: la copia si crea solo dalle annotazioni dell'originale."
+
+msgid "Update the copy"
+msgstr "Aggiorna la copia"
+
+msgid "The original of %s was not found in the same folder.\n\nOpen the original book and create the copy again from there."
+msgstr "L'originale di %s non è stato trovato nella stessa cartella.\n\nApri il libro originale e crea di nuovo la copia da lì."
 
 msgid "Remove"
 msgstr "Rimuovi"

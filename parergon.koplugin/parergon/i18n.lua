@@ -112,6 +112,20 @@ function M.tr(msgid)
     return M.catalogo[msgid] or msgid
 end
 
+--[[--
+Traduzione di una frase in una lingua data, indipendente da quella dell'interfaccia
+(serve per riconoscere i nomi delle copie create in un'altra lingua).
+@return la frase tradotta, oppure nil se la lingua non ha il file o la traduzione
+]]
+function M.traduci(lingua, msgid)
+    if lingua == "en" then return msgid end
+    M.altri = M.altri or {}
+    if M.altri[lingua] == nil then
+        M.altri[lingua] = M.leggiPo(CARTELLA .. "locales/" .. lingua .. ".po") or false
+    end
+    return M.altri[lingua] and M.altri[lingua][msgid] or nil
+end
+
 --- Traduce e formatta: M.trf("%d annotations", n).
 function M.trf(msgid, ...)
     return string.format(M.tr(msgid), ...)

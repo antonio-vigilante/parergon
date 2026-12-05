@@ -509,3 +509,27 @@ msgstr "Voci dell'indice personale: %d"
 
 msgid "Thematic index: annotations %d, themes %d"
 msgstr "Indice tematico: annotazioni %d, temi %d"
+
+msgid "This is an annotated copy and the original book was not found in the same folder: the entry cannot be saved.\n\nAdd it in the original book."
+msgstr "Questa è una copia annotata e l'originale non è stato trovato nella stessa cartella: la voce non si può salvare.\n\nAggiungila nel libro originale."
+
+msgid "This is an annotated copy: the entry is saved in the original book and appears in the copy when you update it."
+msgstr "Questa è una copia annotata: la voce si salva nel libro originale e compare nella copia quando la aggiorni."
+
+msgid "The settings of the original book cannot be opened: the entry was not saved."
+msgstr "Non è possibile aprire le impostazioni del libro originale: la voce non è stata salvata."
+
+msgid "Saved in the original book. Use «Update the copy» to see it in the copy."
+msgstr "Salvata nel libro originale. Usa «Aggiorna la copia» per vederla nella copia."
+
+msgid "Personal index: %d entries added in the copy were not found in this book:"
+msgstr "Indice personale: %d voci aggiunte nella copia non sono state trovate in questo libro:"
+
+msgid "Personal index: %d entries added from the copy."
+msgstr "Indice personale: voci aggiunte dalla copia: %d."
+
+msgid "This is an annotated copy: the personal index belongs to the original book. Entries you add here are saved in the original and appear in the copy when you update it (Tools → Parergon → Update the copy)."
+msgstr "Questa è una copia annotata: l'indice personale appartiene al libro originale. Le voci che aggiungi qui si salvano nell'originale e compaiono nella copia quando la aggiorni (Strumenti → Parergon → Aggiorna la copia)."
+
+msgid "Entries waiting for the update: %d"
+msgstr "Voci in attesa dell'aggiornamento: %d"

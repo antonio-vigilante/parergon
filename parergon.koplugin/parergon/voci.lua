@@ -21,6 +21,61 @@ local M = {}
 
 M.CHIAVE = "parergon_index"
 
+--[[--
+Voci aggiunte mentre si legge una COPIA: si salvano nel sidecar dell'ORIGINALE, sotto
+questa chiave, perché l'indice appartiene all'originale e la copia si rigenera (e il suo
+sidecar si pulisce). Le posizioni della copia non valgono per l'originale: i marcatori
+aggiunti da Parergon spostano gli indirizzi. Si salvano quindi il testo, il file del
+capitolo e l'occorrenza del testo in quel capitolo:
+  { text, title, chapter, file, occorrenza, datetime }
+All'apertura dell'originale le voci si ritrovano con la ricerca di crengine e diventano
+voci normali (main.lua, risolviVociInAttesa).
+]]
+M.CHIAVE_ATTESA = "parergon_index_pending"
+
+--- Spazi normalizzati, senza spazi agli estremi.
+local function compatta(s)
+    return (s:gsub("%s+", " "):gsub("^ ", ""):gsub(" $", ""))
+end
+
+--[[--
+Testi da cercare per ritrovare un passo: la prima e l'ultima riga non vuota (la
+ricerca di crengine non attraversa i paragrafi). Per un passo di una sola riga sono uguali.
+@return prima, ultima (nil se il passo è vuoto)
+]]
+function M.chiaviRicerca(passo)
+    local righe = {}
+    for r in (passo or ""):gmatch("[^\n]+") do
+        r = compatta(r)
+        if r ~= "" then righe[#righe + 1] = r end
+    end
+    return righe[1], righe[#righe]
+end
+
+--- Numero del DocFragment di una posizione di crengine, o nil.
+function M.frammento(xp)
+    return tonumber(type(xp) == "string" and xp:match("^/body/DocFragment%[(%d+)%]") or nil)
+end
+
+--- Risultati di una ricerca (lista di { start, ["end"] }) che cominciano nel frammento n.
+function M.risultatiNelFrammento(risultati, n)
+    local out = {}
+    for __, r in ipairs(type(risultati) == "table" and risultati or {}) do
+        if type(r) == "table" and M.frammento(r.start) == n then out[#out + 1] = r end
+    end
+    return out
+end
+
+--[[--
+Sceglie il risultato corrispondente all'occorrenza cercata. Se nell'originale ci sono
+meno occorrenze che nella copia (per esempio perché il testo compariva anche in una
+nota inserita da Parergon), si prende l'ultima.
+]]
+function M.scegliOccorrenza(risultati, occorrenza)
+    if #risultati == 0 then return nil end
+    return risultati[math.min(math.max(occorrenza or 1, 1), #risultati)]
+end
+
 --- Prime `n` parole di un testo, con "…" se tagliato.
 function M.primeParole(s, n)
     local parole = {}

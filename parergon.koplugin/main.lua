@@ -143,10 +143,185 @@ function Parergon:aggiungiPulsanteSelezione()
                 local scelta = sel and type(sel.pos0) == "string" and type(sel.pos1) == "string"
                     and { pos0 = sel.pos0, pos1 = sel.pos1, text = sel.text } or nil
                 this:onClose()
-                if scelta then self:modificaVoce(scelta) end
+                if not scelta then return end
+                -- in una copia la voce va all'originale: l'indice appartiene a lui
+                if self:eCopiaParergon() then
+                    self:aggiungiDaCopia(scelta)
+                else
+                    self:modificaVoce(scelta)
+                end
             end,
         }
     end)
+end
+
+--- Titolo del capitolo di una posizione (indice del libro), o nil.
+function Parergon:capitoloDi(xp)
+    local toc = self.ui.toc
+    if not (toc and toc.getTocTitleByPage) then return nil end
+    local ok, c = pcall(toc.getTocTitleByPage, toc, xp)
+    if ok and type(c) == "string" and c ~= "" then return c end
+end
+
+--- Impostazioni (sidecar) di un libro che non è quello aperto.
+local function sidecarDi(percorso)
+    local ok, ds = pcall(function() return require("docsettings"):open(percorso) end)
+    return ok and ds or nil
+end
+
+--- Voci in attesa nel sidecar dell'originale (aggiunte da una copia).
+local function vociInAttesa(ds)
+    local a = ds and ds:readSetting(voci.CHIAVE_ATTESA)
+    return type(a) == "table" and a or {}
+end
+
+--[[--
+Dove si trova, nella copia aperta, un passo selezionato: il file del capitolo (uguale
+nell'originale) e quante volte il suo inizio compare nel capitolo fino a quel punto.
+@return { file, occorrenza } oppure nil
+]]
+function Parergon:localizzaNellaCopia(sel)
+    local inizio = voci.chiaviRicerca(sel.text)
+    local n = voci.frammento(sel.pos0)
+    if not inizio or not n then return nil end
+    local file
+    pcall(function()
+        local lettore = self:creaLettore(self.ui.document.file)
+        local libro = lettore and epub.leggi(lettore)
+        if lettore then lettore.chiudi() end
+        local fr = libro and epub.frammenti(libro, self.ui.doc_settings:readSetting("cre_dom_version"))
+        file = fr and fr[n] and fr[n].percorso
+    end)
+    if not file then return nil end
+    local doc = self.ui.document
+    local occorrenza = 1
+    local ok, ris = pcall(doc.findAllText, doc, inizio, false, 0, 5000, false)
+    if ok then
+        for i, r in ipairs(voci.risultatiNelFrammento(ris, n)) do
+            -- l'ultimo risultato che comincia non dopo l'inizio della selezione
+            local ok2, c = pcall(doc.compareXPointers, doc, r.start, sel.pos0)
+            if ok2 and c and c >= 0 then occorrenza = i end
+        end
+    end
+    return { file = file, occorrenza = occorrenza }
+end
+
+--[[--
+Voce aggiunta mentre si legge una copia: va nel sidecar dell'originale come voce in
+attesa (voci.CHIAVE_ATTESA) e diventa una voce normale alla prossima apertura
+dell'originale, cioè anche con «Aggiorna la copia».
+]]
+function Parergon:aggiungiDaCopia(sel)
+    local originale = self:originaleDellaCopia()
+    local dove = originale and self:localizzaNellaCopia(sel)
+    if not dove then
+        UIManager:show(InfoMessage:new{ text = _("This is an annotated copy and the original book was not found in the same folder: the entry cannot be saved.\n\nAdd it in the original book.") })
+        return
+    end
+    local passo, tronco = testo.primiCaratteri(testo.normalizza(sel.text or ""), 160)
+    local dialogo
+    dialogo = InputDialog:new{
+        title = _("Add to the personal index"),
+        description = "«" .. passo .. (tronco and "…" or "") .. "»\n\n"
+            .. _("This is an annotated copy: the entry is saved in the original book and appears in the copy when you update it."),
+        input = voci.titoloProposto(sel.text),
+        input_hint = _("Title of the entry"),
+        buttons = {{
+            { text = _("Cancel"), id = "close", callback = function() UIManager:close(dialogo) end },
+            { text = _("Add"), is_enter_default = true, callback = function()
+                local titolo = dialogo:getInputText():gsub("^%s+", ""):gsub("%s+$", "")
+                UIManager:close(dialogo)
+                local ds = sidecarDi(originale)
+                if not ds then
+                    UIManager:show(InfoMessage:new{ text = _("The settings of the original book cannot be opened: the entry was not saved.") })
+                    return
+                end
+                local attesa = vociInAttesa(ds)
+                attesa[#attesa + 1] = { text = sel.text, title = titolo, chapter = self:capitoloDi(sel.pos0),
+                    file = dove.file, occorrenza = dove.occorrenza, datetime = os.date("%Y-%m-%d %H:%M:%S") }
+                ds:saveSetting(voci.CHIAVE_ATTESA, attesa)
+                ds:flush()
+                UIManager:show(InfoMessage:new{ text = _("Saved in the original book. Use «Update the copy» to see it in the copy."), timeout = 3 })
+            end },
+        }},
+    }
+    UIManager:show(dialogo)
+    dialogo:onShowKeyboard()
+end
+
+--[[--
+Ritrova nel libro aperto (l'originale) una voce in attesa: cerca l'inizio del passo nel
+suo capitolo e ne prende l'occorrenza giusta; per un passo su più paragrafi la fine è
+quella dell'ultima riga, cercata dopo l'inizio.
+@param n numero del DocFragment del file della voce
+@return pos0, pos1 oppure nil
+]]
+function Parergon:ritrovaVoce(a, n)
+    local doc = self.ui.document
+    local inizio, fine = voci.chiaviRicerca(a.text)
+    if not inizio then return nil end
+    local ok, ris = pcall(doc.findAllText, doc, inizio, false, 0, 5000, false)
+    local r = ok and voci.scegliOccorrenza(voci.risultatiNelFrammento(ris, n), a.occorrenza)
+    if not r then return nil end
+    local pos0, pos1 = r.start, r["end"]
+    if fine ~= inizio then
+        pos1 = nil
+        local ok2, ris2 = pcall(doc.findAllText, doc, fine, false, 0, 5000, false)
+        for __, f in ipairs(ok2 and voci.risultatiNelFrammento(ris2, n) or {}) do
+            local ok3, c = pcall(doc.compareXPointers, doc, pos0, f.start)
+            if ok3 and c and c > 0 then pos1 = f["end"] break end
+        end
+        if not pos1 then return nil end
+    end
+    return pos0, pos1
+end
+
+--[[--
+All'apertura dell'originale: le voci aggiunte da una copia diventano voci normali.
+Quelle non ritrovate restano in attesa e vengono segnalate.
+]]
+function Parergon:risolviVociInAttesa()
+    local ds = self.ui.doc_settings
+    local attesa = vociInAttesa(ds)
+    if #attesa == 0 or not self:isEpub() or self:eCopiaParergon() then return end
+    local doc = self.ui.document
+    if not (doc and doc.findAllText) then return end
+    local perFile = {}
+    pcall(function()
+        local lettore = self:creaLettore(doc.file)
+        local libro = lettore and epub.leggi(lettore)
+        if lettore then lettore.chiudi() end
+        for n, v in pairs(libro and epub.frammenti(libro, ds:readSetting("cre_dom_version")) or {}) do
+            perFile[v.percorso] = n
+        end
+    end)
+    local lista, restano, aggiunte = self:vociIndice(), {}, 0
+    for __, a in ipairs(attesa) do
+        local n = perFile[a.file]
+        local pos0, pos1
+        if n then pos0, pos1 = self:ritrovaVoce(a, n) end
+        if pos0 then
+            local k = voci.trova(lista, pos0, pos1)
+            if k then
+                lista[k].title = a.title
+            else
+                voci.aggiungi(lista, { pos0 = pos0, pos1 = pos1, text = a.text, title = a.title,
+                    chapter = self:capitoloDi(pos0) or a.chapter, datetime = a.datetime }, self:primaNelLibro())
+            end
+            aggiunte = aggiunte + 1
+        else
+            restano[#restano + 1] = a
+        end
+    end
+    if #restano > 0 then ds:saveSetting(voci.CHIAVE_ATTESA, restano) else ds:delSetting(voci.CHIAVE_ATTESA) end
+    self:salvaVociIndice(lista) -- salva anche le voci in attesa rimaste (flush)
+    if #restano > 0 then
+        local righe = { _.trf("Personal index: %d entries added in the copy were not found in this book:", #restano) }
+        for __, a in ipairs(restano) do righe[#righe + 1] = "• " .. voci.titolo(a) end
+        UIManager:show(InfoMessage:new{ text = table.concat(righe, "\n") })
+    elseif aggiunte > 0 then
+        UIManager:show(InfoMessage:new{ text = _.trf("Personal index: %d entries added from the copy.", aggiunte), timeout = 3 })
+    end
 end
 
 --- Pagina di una posizione, per l'elenco (nil se crengine non risponde).
@@ -214,6 +389,15 @@ end
 
 --- Elenco delle voci dell'indice personale: toccandone una si sceglie che cosa farne.
 function Parergon:mostraIndicePersonale()
+    if self:eCopiaParergon() then
+        -- nella copia l'indice non si modifica: appartiene all'originale
+        local originale = self:originaleDellaCopia()
+        local n = originale and #vociInAttesa(sidecarDi(originale)) or 0
+        local t = _("This is an annotated copy: the personal index belongs to the original book. Entries you add here are saved in the original and appear in the copy when you update it (Tools → Parergon → Update the copy).")
+        if n > 0 then t = t .. "\n\n" .. _.trf("Entries waiting for the update: %d", n) end
+        UIManager:show(InfoMessage:new{ text = t })
+        return
+    end
     local lista = self:vociIndice()
     if #lista == 0 then
         UIManager:show(InfoMessage:new{
@@ -438,7 +622,7 @@ function Parergon:addToMainMenu(menu_items)
         sub_item_table = {
             {
                 text_func = function()
-                    local n = self:isEpub() and #self:vociIndice() or 0
+                    local n = self:isEpub() and not self:eCopiaParergon() and #self:vociIndice() or 0
                     return n > 0 and _.trf("Personal index (%d)", n) or _("Personal index")
                 end,
                 enabled_func = function() return self:isEpub() end,
@@ -750,6 +934,9 @@ end
 
 --- All'apertura di un libro: se c'è un aggiornamento in sospeso per questo libro, lo esegue.
 function Parergon:onReaderReady()
+    -- prima le voci dell'indice aggiunte da una copia: devono entrare nella copia aggiornata
+    local ok, err = pcall(self.risolviVociInAttesa, self)
+    if not ok then logger.err("parergon: voci in attesa non risolte:", err) end
     local attesa = G_reader_settings:readSetting(IMPOSTAZIONE_AGGIORNA)
     if type(attesa) ~= "table" then return end
     G_reader_settings:delSetting(IMPOSTAZIONE_AGGIORNA)

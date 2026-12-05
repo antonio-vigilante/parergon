@@ -125,6 +125,21 @@ do
     uguale(voci.aggiungi(lista, { pos0 = "0", pos1 = "01" }, nil), 6, "senza confronto: in fondo")
     uguale(voci.trova(lista, "c", "c1"), 3, "ritrovata dallo stesso passo")
     uguale(voci.trova(lista, "c", "zz"), nil, "fine diversa: un altro passo")
+    -- voci aggiunte in una copia: si ritrovano nell'originale cercando il testo
+    local a, b = voci.chiaviRicerca("  per una\tselva \n\n oscura  e  buia ")
+    uguale(a .. "|" .. b, "per una selva|oscura e buia", "chiavi di ricerca: prima e ultima riga, spazi compattati")
+    a, b = voci.chiaviRicerca("una riga sola")
+    uguale(a == b and a, "una riga sola", "una riga: chiavi uguali")
+    uguale(voci.chiaviRicerca("  \n "), nil, "passo vuoto: nessuna chiave")
+    uguale(voci.frammento("/body/DocFragment[12]/body/p[3]/text().5"), 12, "frammento di una posizione")
+    uguale(voci.frammento("p[3]"), nil, "posizione senza frammento")
+    local ris = { { start = "/body/DocFragment[3]/body/p[1]/text().0" }, { start = "/body/DocFragment[4]/body/p[1]/text().0" },
+        { start = "/body/DocFragment[3]/body/p[9]/text().0" } }
+    local nel = voci.risultatiNelFrammento(ris, 3)
+    uguale(#nel, 2, "risultati nel capitolo giusto")
+    uguale(voci.scegliOccorrenza(nel, 2), ris[3], "seconda occorrenza")
+    uguale(voci.scegliOccorrenza(nel, 5), ris[3], "occorrenza oltre il numero dei risultati: l'ultima")
+    uguale(voci.scegliOccorrenza({}, 1), nil, "nessun risultato: nil")
 end
 
 -- ---------------------------------------------------------------------------

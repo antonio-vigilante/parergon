@@ -101,7 +101,9 @@ page. (They do not lead straight to the passages: the table of contents must sta
 reading order, otherwise KOReader moves the entries.)
 
 The entries are saved with the book's other settings (the `.sdr` folder), not as
-annotations.
+annotations. The personal index belongs to the original book: if you add an entry while
+reading the copy, Parergon saves it in the original, finds the passage there the next time
+the original is opened, and the entry appears in the copy when you update it.
 
 ## Thematic index
 

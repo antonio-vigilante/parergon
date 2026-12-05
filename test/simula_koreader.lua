@@ -54,14 +54,27 @@ modulo("ui/uimanager", {
 })
 -- sidecar finti: la copia esistente ha 3 annotazioni proprie
 -- (le chiavi cancellate dal sidecar della copia vengono registrate)
+-- Il sidecar dell'originale (Simulazione.epub) è la stessa tabella del libro aperto: così
+-- ciò che la copia scrive nell'originale si ritrova quando l'originale viene aperto.
 local cancellate_copia = {}
+local sidecar = { cre_dom_version = 20260812 } -- impostazioni del libro (finte)
 modulo("docsettings", {
     hasSidecarFile = function(_, p) return p:find("(annotated)", 1, true) ~= nil end,
-    open = function() return {
-        readSetting = function(_, k) if k == "annotations" then return { {}, {}, {} } end end,
-        delSetting = function(_, k) cancellate_copia[k] = true end,
-        flush = function() cancellate_copia.flush = true end,
-    } end,
+    open = function(_, p)
+        if p:find("Simulazione.epub", 1, true) then
+            return {
+                readSetting = function(_, k) return sidecar[k] end,
+                saveSetting = function(_, k, v) sidecar[k] = v end,
+                delSetting = function(_, k) sidecar[k] = nil end,
+                flush = function() end,
+            }
+        end
+        return {
+            readSetting = function(_, k) if k == "annotations" then return { {}, {}, {} } end end,
+            delSetting = function(_, k) cancellate_copia[k] = true end,
+            flush = function() cancellate_copia.flush = true end,
+        }
+    end,
 })
 -- ffi/archiver non esiste fuori da KOReader: il plugin deve funzionare lo stesso
 package.preload["ffi/archiver"] = function() error("modulo non disponibile") end
@@ -78,8 +91,8 @@ copiaFile("test/libro-prova-store.epub", libro)
 local prove = require("annotazioni_prova")
 local menu_items = {}
 local aperto, salto
-local sidecar = { cre_dom_version = 20260812 } -- impostazioni del libro (finte)
 local pulsanti_selezione = {}
+local trovati = {} -- risultati della ricerca di crengine (finti), per testo cercato
 local ui = {
     rolling = { onGotoXPointer = function(_, xp) salto = xp end },
     link = { addCurrentLocationToStack = function() end },
@@ -89,6 +102,7 @@ local ui = {
     doc_settings = {
         readSetting = function(_, k) return sidecar[k] end,
         saveSetting = function(_, k, v) sidecar[k] = v end,
+        delSetting = function(_, k) sidecar[k] = nil end,
         flush = function() end,
     },
     menu = { registerToMainMenu = function(_, plugin) plugin:addToMainMenu(menu_items) end },
@@ -99,6 +113,7 @@ local ui = {
         isXPointerInDocument = function() return true end,
         -- crengine non c'è: simuliamo l'assenza del prefisso
         getTextFromXPointers = function() return nil end,
+        findAllText = function(_, testo_cercato) return trovati[testo_cercato] or {} end,
         -- le posizioni di prova si confrontano come stringhe: basta per l'ordine nei test
         compareXPointers = function(_, a, b) return a < b and 1 or (a == b and 0 or -1) end,
         getPageFromXPointer = function(_, xp) return xp:find("DocFragment[4]", 1, true) and 12 or 5 end,
@@ -327,6 +342,29 @@ ui.document.file = libro
 assert(not voce("Update the copy").enabled_func(), "«Update the copy» solo nelle copie")
 ui.document.file = "test/uscita/Simulazione (annotated).epub"
 assert(voce("Update the copy").enabled_func(), "«Update the copy» attiva nella copia")
+-- prova sul Kindle (05/12/2026): una voce dell'indice aggiunta nella copia andava persa.
+-- Ora va nell'originale, in attesa, e si ritrova all'apertura dell'originale.
+local C1c = "/body/DocFragment[3]/body/section[1]/"
+local P0, P1 = C1c .. "p[6]/text()[1].7", C1c .. "p[6]/text()[1].20"
+trovati["testo normale"] = { { start = P0, ["end"] = P1 } }
+do
+    local hl = { selected_text = { pos0 = P0, pos1 = P1, text = "testo normale" }, onClose = function() end }
+    mostrati = {}
+    pulsanti_selezione["04_parergon_index"](hl).callback()
+    local d = mostrati[#mostrati]
+    assert(d.tipo == "InputDialog" and d.description:find("saved in the original book", 1, true),
+        "nella copia la finestra deve dire che la voce va all'originale")
+    d.input = "Un testo normale"
+    d.buttons[1][2].callback()
+    local attesa = sidecar.parergon_index_pending
+    assert(attesa and #attesa == 1 and attesa[1].file == "OEBPS/testo/cap1.xhtml" and attesa[1].occorrenza == 1
+        and attesa[1].title == "Un testo normale", "voce in attesa non salvata nell'originale")
+    assert(#sidecar.parergon_index == 1, "le voci normali dell'originale non cambiano subito")
+    assert(voce("Personal index").text_func() == "Personal index", "nella copia il menu non conta le voci")
+    voce("Personal index").callback()
+    assert(mostrati[#mostrati].text:find("Entries waiting for the update: 1", 1, true),
+        "nella copia l'elenco spiega dove va l'indice")
+end
 aperto = nil
 voce("Update the copy").callback()
 assert(aperto == libro, "deve aprire l'originale: " .. tostring(aperto))
@@ -339,6 +377,9 @@ mostrati = {}
 cancellate_copia = {}
 plugin2:onReaderReady()
 assert(impostazioni.parergon_update_pending == nil, "l'aggiornamento in sospeso va tolto")
+assert(sidecar.parergon_index_pending == nil, "la voce in attesa è stata ritrovata")
+assert(#sidecar.parergon_index == 2 and sidecar.parergon_index[2].pos0 == P0
+    and sidecar.parergon_index[2].title == "Un testo normale", "voce della copia non aggiunta all'indice dell'originale")
 local sostituisci = mostrati[#mostrati]
 assert(sostituisci.tipo == "ConfirmBox" and sostituisci.text:find("will be deleted", 1, true),
     "la copia ha annotazioni proprie: prima va chiesto")
@@ -346,6 +387,7 @@ sostituisci.ok_callback()
 local fine3 = mostrati[#mostrati]
 assert(fine3.tipo == "ConfirmBox" and fine3.text:find("Highlights written into the copy: 14", 1, true),
     "copia non ricreata: " .. tostring(fine3.text))
+assert(fine3.text:find("Personal index entries: 2", 1, true), "la voce della copia deve entrare nella copia aggiornata")
 assert(cancellate_copia.annotations and cancellate_copia.parergon_index and cancellate_copia.flush,
     "le annotazioni della copia vecchia vanno cancellate")
 fine3.ok_callback()
@@ -376,7 +418,7 @@ local lingue = voce("Language").sub_item_table_func()
 assert(lingue[3].text == "Italiano", "la terza voce del menu Lingua deve essere Italiano")
 lingue[3].callback()
 assert(impostazioni.parergon_language == "it", "la lingua scelta deve essere salvata")
-assert(voce("Indice personale").text_func() == "Indice personale (1)", "voce dell'indice in italiano")
+assert(voce("Indice personale").text_func() == "Indice personale (2)", "voce dell'indice in italiano")
 assert(menu_items.parergon.sub_item_table[4].text_func() == "Analizza le annotazioni (non modifica nulla)",
     "il menu deve passare all'italiano")
 mostrati = {}

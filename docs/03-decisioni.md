@@ -161,3 +161,22 @@ Scelta la versione semplice: **l'originale resta il libro di lavoro**, la copia 
   testo vecchio. Prima l'avviso, che ora dice che verranno cancellate.
 - Scartata per ora la versione completa (annotare anche la copia, riportando le
   annotazioni nella copia nuova grazie a un elenco degli inserimenti salvato nella copia).
+
+## Voci dell'indice aggiunte nella copia (05/12/2026)
+Prova sul Kindle con «Experiments in Mystical Atheism»: l'utente ha aggiunto una voce
+dell'indice personale **nella copia** e poi ha lanciato *Aggiorna la copia*. La voce era nel
+sidecar della copia: la copia è stata ricreata dall'originale (che aveva una sola voce,
+«Misticismo ateistico») e la pulizia del sidecar l'ha cancellata. Non era recuperabile
+nemmeno dal `metadata.epub.lua.old`.
+- **Correzione.** Nella copia il pulsante *Indice personale* salva la voce nel sidecar
+  dell'**originale**, sotto `parergon_index_pending`, con testo, titolo, capitolo, file
+  del capitolo (dallo spine della copia, uguale nell'originale) e occorrenza dell'inizio
+  del passo in quel capitolo (`findAllText` nella copia). Le posizioni della copia non
+  valgono per l'originale: i marcatori di Parergon spostano gli indirizzi.
+- **All'apertura dell'originale** (`onReaderReady`, prima dell'eventuale aggiornamento)
+  ogni voce in attesa si ritrova con `findAllText` (presente dalla 2024.07): la prima riga
+  del passo per l'inizio, nell'occorrenza salvata; per un passo su più paragrafi l'ultima
+  riga, cercata dopo l'inizio, per la fine. Diventa una voce normale; quelle non ritrovate
+  restano in attesa e vengono elencate in un messaggio.
+- **Nella copia** la voce di menu *Indice personale* non mostra un elenco: spiega che
+  l'indice appartiene all'originale e dice quante voci aspettano l'aggiornamento.

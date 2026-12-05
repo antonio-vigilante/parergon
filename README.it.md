@@ -102,7 +102,9 @@ direttamente ai passi: l'indice del libro deve restare nell'ordine di lettura, a
 KOReader sposta le voci.)
 
 Le voci si salvano con le altre impostazioni del libro (la cartella `.sdr`), non come
-annotazioni.
+annotazioni. L'indice personale appartiene al libro originale: se aggiungi una voce mentre
+leggi la copia, Parergon la salva nell'originale, ritrova il passo la prossima volta che
+l'originale viene aperto, e la voce compare nella copia quando la aggiorni.
 
 ## Indice tematico
 

@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **Themes while reading.** *Tools → Parergon → Themes* lists the `#themes` of the open
+  book; tap a theme to see its sub-themes and passages, tap a passage to go there (*Back*
+  returns). It no longer depends on the user patch «Indice tematico».
+
 ## 1.1.0 — 2026-12-05
 
 - **Personal index, separate from themes.** Select a passage and choose *Personal index*

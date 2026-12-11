@@ -489,6 +489,15 @@ msgstr "Modifica il titolo"
 msgid "Personal index (%d)"
 msgstr "Indice personale (%d)"
 
+msgid "Themes"
+msgstr "Temi"
+
+msgid "Themes (%d)"
+msgstr "Temi (%d)"
+
+msgid "No annotation has a theme.\n\nTo give a passage a theme, write #theme in the note of its highlight (sub-themes: #theme/sub-theme)."
+msgstr "Nessuna annotazione ha un tema.\n\nPer dare un tema a un passo, scrivi #tema nella nota della sua evidenziazione (sotto-temi: #tema/sottotema)."
+
 msgid "This book has no highlights and no personal index entries to write into the copy."
 msgstr "Questo libro non ha evidenziazioni né voci dell'indice personale da scrivere nella copia."
 

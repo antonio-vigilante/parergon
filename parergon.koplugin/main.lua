@@ -37,6 +37,7 @@ local copia = require("parergon/copia")
 local data = require("parergon/data")
 local deflate = require("parergon/deflate")
 local epub = require("parergon/epub")
+local indice = require("parergon/indice")
 local note = require("parergon/note")
 local pacchetto = require("parergon/pacchetto")
 local stile = require("parergon/stile")
@@ -433,6 +434,16 @@ function Parergon:mostraIndicePersonale()
     UIManager:show(elenco)
 end
 
+--- Va a una posizione del libro; «Indietro» riporta al punto di partenza.
+function Parergon:vaiA(xp)
+    if self.ui.link and self.ui.link.addCurrentLocationToStack then
+        self.ui.link:addCurrentLocationToStack()
+    end
+    if self.ui.rolling and self.ui.rolling.onGotoXPointer then
+        self.ui.rolling:onGotoXPointer(xp, xp)
+    end
+end
+
 --- Azioni su una voce dell'elenco: andarci, cambiare il titolo, toglierla.
 function Parergon:azioniVoce(v, elenco)
     local passo, tronco = testo.primiCaratteri(testo.normalizza(v.text or ""), 160)
@@ -445,12 +456,7 @@ function Parergon:azioniVoce(v, elenco)
                 { text = _("Go to"), callback = function()
                     UIManager:close(finestra)
                     UIManager:close(elenco)
-                    if self.ui.link and self.ui.link.addCurrentLocationToStack then
-                        self.ui.link:addCurrentLocationToStack()
-                    end
-                    if self.ui.rolling and self.ui.rolling.onGotoXPointer then
-                        self.ui.rolling:onGotoXPointer(v.pos0, v.pos0)
-                    end
+                    self:vaiA(v.pos0)
                 end },
             },
             {
@@ -627,6 +633,15 @@ function Parergon:addToMainMenu(menu_items)
                 end,
                 enabled_func = function() return self:isEpub() end,
                 callback = function() self:mostraIndicePersonale() end,
+            },
+            {
+                text_func = function()
+                    local s = self:isEpub() and self:strutturaTemi()
+                    local n = s and #s.gruppi or 0
+                    return n > 0 and _.trf("Themes (%d)", n) or _("Themes")
+                end,
+                enabled_func = function() return self:isEpub() end,
+                callback = function() self:mostraTemi() end,
                 separator = true,
             },
             {
@@ -772,6 +787,93 @@ local function salvaRapporto(contenuto)
     f:write(contenuto)
     f:close()
     return percorso
+end
+
+-- ---------------------------------------------------------------------------
+-- Temi: le annotazioni con un #tema nella nota, sfogliabili mentre si legge
+-- ---------------------------------------------------------------------------
+
+--[[--
+Temi del libro aperto, con la stessa struttura dell'indice tematico della copia
+(indice.costruisci): temi, sotto-temi e passi. L'ordine è quello scelto per la copia.
+@return struttura, oppure nil se la versione di KOReader non è supportata
+]]
+function Parergon:strutturaTemi()
+    local annotazioni = self:annotazioni()
+    if not annotazioni then return nil end
+    local lista = {}
+    for __, a in ipairs(annotazioni) do
+        local xp = type(a.pos0) == "string" and a.pos0 or type(a.page) == "string" and a.page or nil
+        if xp and type(a.note) == "string" and a.note:find("#", 1, true) then
+            lista[#lista + 1] = { ann = a, xp = xp }
+        end
+    end
+    return indice.costruisci(lista, { ordine = self:opzioniCopia().temi_ordine })
+end
+
+--[[--
+Elenco dei temi. Toccando un tema si vedono i suoi sotto-temi e i suoi passi; toccando
+un passo ci si va (e «Indietro» riporta al punto di partenza). Ogni livello è una
+finestra a sé: chiudendola si torna al livello precedente.
+]]
+function Parergon:mostraTemi()
+    local struttura = self:strutturaTemi()
+    if not struttura then
+        UIManager:show(InfoMessage:new{ text = MESSAGGIO_VERSIONE() })
+        return
+    end
+    if struttura.n == 0 then
+        UIManager:show(InfoMessage:new{
+            text = _("No annotation has a theme.\n\nTo give a passage a theme, write #theme in the note of its highlight (sub-themes: #theme/sub-theme)."),
+        })
+        return
+    end
+    local aperte = {}
+    local function chiudiTutte()
+        for i = #aperte, 1, -1 do UIManager:close(aperte[i]) end
+        aperte = {}
+    end
+    local apri
+    apri = function(titolo, figli, passi)
+        local righe = {}
+        for __, g in ipairs(figli) do
+            righe[#righe + 1] = {
+                text = g.nome,
+                bold = true,
+                mandatory = tostring(indice.totale(g)),
+                callback = function() apri(titolo .. " / " .. g.nome, g.figli, g.voci) end,
+            }
+        end
+        for __, v in ipairs(passi or {}) do
+            local pagina = self:paginaDi(v.xp)
+            righe[#righe + 1] = {
+                text = v.titolo,
+                mandatory = pagina and tostring(pagina) or nil,
+                callback = function()
+                    chiudiTutte()
+                    self:vaiA(v.xp)
+                end,
+            }
+        end
+        local finestra
+        finestra = Menu:new{
+            title = titolo,
+            item_table = righe,
+            is_borderless = true,
+            is_popout = false,
+            covers_fullscreen = true,
+            close_callback = function()
+                -- secondo la versione, Menu chiude da sé la finestra oppure lo lascia fare qui
+                UIManager:close(finestra)
+                for i = #aperte, 1, -1 do
+                    if aperte[i] == finestra then table.remove(aperte, i) end
+                end
+            end,
+        }
+        aperte[#aperte + 1] = finestra
+        UIManager:show(finestra)
+    end
+    apri(_("Themes"), struttura.gruppi)
 end
 
 -- ---------------------------------------------------------------------------

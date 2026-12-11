@@ -419,7 +419,7 @@ assert(lingue[3].text == "Italiano", "la terza voce del menu Lingua deve essere 
 lingue[3].callback()
 assert(impostazioni.parergon_language == "it", "la lingua scelta deve essere salvata")
 assert(voce("Indice personale").text_func() == "Indice personale (2)", "voce dell'indice in italiano")
-assert(menu_items.parergon.sub_item_table[4].text_func() == "Analizza le annotazioni (non modifica nulla)",
+assert(menu_items.parergon.sub_item_table[5].text_func() == "Analizza le annotazioni (non modifica nulla)",
     "il menu deve passare all'italiano")
 mostrati = {}
 plugin:avviaAnalisi()
@@ -448,4 +448,41 @@ do
     ui.document.getTextFromXPointers = prima
     ui.annotation = { annotations = prove }
     print("testo vuoto recuperato da crengine: ok")
+end
+
+-- Temi: la voce del menu funziona senza la patch «Indice tematico»
+do
+    local C1t = "/body/DocFragment[3]/body/section[1]/"
+    local C2t = "/body/DocFragment[4]/body/div[1]/"
+    local function tema(pos0, text, nota)
+        return { drawer = "lighten", text = text, note = nota, pos0 = pos0, pos1 = pos0 .. "9" }
+    end
+    ui.annotation = { annotations = { tema(C1t .. "p[1]/text()[1].48", "per una selva oscura", "Inizio #viaggio/selva") } }
+    ui.annotation.annotations[2] = tema(C2t .. "p[1]/text()[1].10", "vive mille vite", "#lettura")
+    ui.annotation.annotations[3] = tema(C2t .. "p[2]/text()[1].1", "un passo senza tema", "solo una nota")
+    local v = voce("Temi")
+    assert(v.text_func() == "Temi (2)", "conteggio dei temi: " .. v.text_func())
+    mostrati = {}
+    v.callback()
+    local temi = mostrati[#mostrati]
+    assert(temi.tipo == "Menu" and temi.title == "Temi" and #temi.item_table == 2, "elenco dei temi")
+    assert(temi.item_table[1].text == "lettura" and temi.item_table[2].text == "viaggio", "temi in ordine alfabetico")
+    temi.item_table[2].callback() -- viaggio: un sotto-tema
+    local viaggio = mostrati[#mostrati]
+    assert(viaggio.title == "Temi / viaggio" and viaggio.item_table[1].text == "selva"
+        and viaggio.item_table[1].mandatory == "1", "sotto-tema di «viaggio»")
+    viaggio.item_table[1].callback()
+    local selva = mostrati[#mostrati]
+    assert(selva.item_table[1].text == "Inizio" and selva.item_table[1].mandatory == "5", "passo del sotto-tema")
+    salto = nil
+    selva.item_table[1].callback()
+    assert(salto == C1t .. "p[1]/text()[1].48", "toccando il passo si deve andare lì")
+    -- nessun tema: avviso
+    ui.annotation = { annotations = { ui.annotation.annotations[3] } }
+    assert(voce("Temi").text_func() == "Temi", "voce senza conteggio")
+    mostrati = {}
+    voce("Temi").callback()
+    assert(mostrati[#mostrati].text:find("Nessuna annotazione ha un tema", 1, true), "avviso senza temi")
+    ui.annotation = { annotations = prove }
+    print("temi dal menu: ok")
 end

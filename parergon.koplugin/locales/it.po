@@ -495,8 +495,8 @@ msgstr "Temi"
 msgid "Themes (%d)"
 msgstr "Temi (%d)"
 
-msgid "No annotation has a theme.\n\nTo give a passage a theme, write #theme in the note of its highlight (sub-themes: #theme/sub-theme)."
-msgstr "Nessuna annotazione ha un tema.\n\nPer dare un tema a un passo, scrivi #tema nella nota della sua evidenziazione (sotto-temi: #tema/sottotema)."
+msgid "No annotation has a theme.\n\nTo give a passage a theme, select it and choose «Add theme», or write #theme in the note of its highlight (sub-themes: #theme/sub-theme)."
+msgstr "Nessuna annotazione ha un tema.\n\nPer dare un tema a un passo, selezionalo e scegli «Aggiungi tema», oppure scrivi #tema nella nota della sua evidenziazione (sotto-temi: #tema/sottotema)."
 
 msgid "This book has no highlights and no personal index entries to write into the copy."
 msgstr "Questo libro non ha evidenziazioni né voci dell'indice personale da scrivere nella copia."
@@ -542,3 +542,21 @@ msgstr "Questa è una copia annotata: l'indice personale appartiene al libro ori
 
 msgid "Entries waiting for the update: %d"
 msgstr "Voci in attesa dell'aggiornamento: %d"
+
+msgid "Add theme"
+msgstr "Aggiungi tema"
+
+msgid "New theme…"
+msgstr "Nuovo tema…"
+
+msgid "New theme"
+msgstr "Nuovo tema"
+
+msgid "Sub-themes: theme/sub-theme"
+msgstr "Sotto-temi: tema/sottotema"
+
+msgid "e.g. freedom"
+msgstr "es. libertà"
+
+msgid "This is an annotated copy: highlights made here are lost when the copy is updated.\n\nAdd the theme in the original book."
+msgstr "Questa è una copia annotata: le evidenziazioni fatte qui si perdono quando la copia viene aggiornata.\n\nAggiungi il tema nel libro originale."

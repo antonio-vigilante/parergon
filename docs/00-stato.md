@@ -1,6 +1,12 @@
 # Parergon — stato del progetto
 
-Ultimo aggiornamento: **05/12/2026**.
+Ultimo aggiornamento: **17/12/2026**.
+
+**17/12/2026: «Aggiungi tema» nel menu della selezione** (versione **1.2.0**, tag
+`v1.2.0`): sceglie fra i temi già usati nel libro o ne crea uno nuovo, come faceva
+la patch utente. Anche *Strumenti → Parergon → Temi* funziona senza la patch, che si può
+togliere dal Kindle. Vedi `06-fase5.md`. **Da provare sul Kindle:** il pulsante, la
+schermata dei temi, un tema nuovo, e il segno della nota sul passo.
 
 **05/12/2026: indice personale separato dai temi** (versione **1.1.0**, tag `v1.1.0`). L'indice personale si costruisce selezionando il testo
 (pulsante *Indice personale*); i `#temi` danno l'**indice tematico**; `# Titolo` non esiste

@@ -24,6 +24,7 @@ local ButtonDialog = require("ui/widget/buttondialog")
 local ConfirmBox = require("ui/widget/confirmbox")
 local InputDialog = require("ui/widget/inputdialog")
 local DataStorage = require("datastorage")
+local Event = require("ui/event")
 local InfoMessage = require("ui/widget/infomessage")
 local Menu = require("ui/widget/menu")
 local TextViewer = require("ui/widget/textviewer")
@@ -66,6 +67,7 @@ function Parergon:init()
     self:onDispatcherRegisterActions()
     self.ui.menu:registerToMainMenu(self)
     self:aggiungiPulsanteSelezione()
+    self:aggiungiPulsanteTema()
 end
 
 --[[--
@@ -128,7 +130,7 @@ end
 --[[--
 Pulsante «Personal index» nel menu che compare selezionando del testo. Il nome
 "04_parergon_index" lo mette subito dopo «Aggiungi nota» (i pulsanti sono in
-ordine alfabetico di nome).
+ordine alfabetico di nome); "04b_parergon_theme" («Add theme») viene subito dopo.
 ]]
 function Parergon:aggiungiPulsanteSelezione()
     local hl = self.ui.highlight
@@ -154,6 +156,145 @@ function Parergon:aggiungiPulsanteSelezione()
             end,
         }
     end)
+end
+
+-- ---------------------------------------------------------------------------
+-- Temi dalla selezione: «Add theme» sceglie fra i temi già usati o ne crea uno
+-- (come la patch utente «Indice tematico», di cui riprende il funzionamento)
+-- ---------------------------------------------------------------------------
+
+--[[--
+Temi già usati nelle note del libro aperto, così come sono scritti (#viaggi/mare resta
+«viaggi/mare»), in ordine alfabetico.
+@return lista di { tema, n } dove n è il numero di annotazioni con quel tema
+]]
+function Parergon:temiUsati()
+    local annotation = self.ui.annotation
+    local conta, lista = {}, {}
+    for __, a in ipairs(annotation and annotation.annotations or {}) do
+        if type(a.note) == "string" and a.note:find("#", 1, true) then
+            for __, t in ipairs(note.analizza(a).temi) do
+                if not conta[t] then conta[t] = 0 lista[#lista + 1] = t end
+                conta[t] = conta[t] + 1
+            end
+        end
+    end
+    table.sort(lista, function(x, y)
+        local a, b = x:lower(), y:lower()
+        if a ~= b then return a < b end
+        return x < y
+    end)
+    local risultato = {}
+    for i, t in ipairs(lista) do risultato[i] = { tema = t, n = conta[t] } end
+    return risultato
+end
+
+--[[--
+Pulsante «Add theme» nel menu della selezione, subito dopo «Personal index».
+Salva l'evidenziazione come «Aggiungi nota» (con la richiesta di stile o colore, se
+attiva in KOReader) e scrive #tema in testa alla sua nota.
+]]
+function Parergon:aggiungiPulsanteTema()
+    local hl = self.ui.highlight
+    if not (hl and hl.addToHighlightDialog) then return end
+    hl:addToHighlightDialog("04b_parergon_theme", function(this)
+        return {
+            text = _("Add theme"),
+            show_in_highlight_dialog_func = function() return self:isEpub() end,
+            callback = function()
+                -- in una copia l'evidenziazione andrebbe persa alla prossima «Update the copy»
+                if self:eCopiaParergon() then
+                    UIManager:show(InfoMessage:new{ text = _("This is an annotated copy: highlights made here are lost when the copy is updated.\n\nAdd the theme in the original book.") })
+                    return
+                end
+                self:scegliTema(function(tema) self:applicaTema(this, tema) end)
+            end,
+        }
+    end)
+end
+
+--[[--
+Schermata dei temi: «New theme…» in alto, poi i temi già usati nel libro, ciascuno col
+numero di passi. Scelto un tema, chiama scelto(tema).
+]]
+function Parergon:scegliTema(scelto)
+    local finestra
+    local righe = {
+        {
+            text = _("New theme…"),
+            bold = true,
+            callback = function()
+                UIManager:close(finestra)
+                self:chiediNuovoTema(scelto)
+            end,
+        },
+    }
+    for __, t in ipairs(self:temiUsati()) do
+        righe[#righe + 1] = {
+            text = "#" .. t.tema,
+            mandatory = tostring(t.n),
+            callback = function()
+                UIManager:close(finestra)
+                scelto(t.tema)
+            end,
+        }
+    end
+    finestra = Menu:new{
+        title = _("Add theme"),
+        item_table = righe,
+        is_borderless = true,
+        is_popout = false,
+        covers_fullscreen = true,
+        close_callback = function() UIManager:close(finestra) end,
+    }
+    UIManager:show(finestra)
+end
+
+--- Finestra per scrivere un tema nuovo («arte greca» diventa #arte-greca).
+function Parergon:chiediNuovoTema(scelto)
+    local dialogo
+    dialogo = InputDialog:new{
+        title = _("New theme"),
+        description = _("Sub-themes: theme/sub-theme"),
+        input_hint = _("e.g. freedom"),
+        buttons = {{
+            { text = _("Cancel"), id = "close", callback = function() UIManager:close(dialogo) end },
+            { text = _("Add"), is_enter_default = true, callback = function()
+                local tema = note.temaDaTesto(dialogo:getInputText())
+                UIManager:close(dialogo)
+                if tema then scelto(tema) end
+            end },
+        }},
+    }
+    UIManager:show(dialogo)
+    dialogo:onShowKeyboard()
+end
+
+--- Salva la selezione come evidenziazione e mette #tema in testa alla sua nota.
+function Parergon:applicaTema(hl, tema)
+    local function segna(indice_ann)
+        local a = indice_ann and self.ui.annotation.annotations[indice_ann]
+        if not a then return end
+        local marca = "#" .. tema
+        local aveva = type(a.note) == "string" and a.note ~= ""
+        a.note = aveva and (marca .. "\n" .. a.note) or marca
+        -- come ReaderBookmark quando a un'evidenziazione si aggiunge una nota
+        self.ui:handleEvent(Event:new("AnnotationsModified", {
+            a,
+            nb_highlights_added = aveva and 0 or -1,
+            nb_notes_added = aveva and 0 or 1,
+        }))
+        UIManager:setDirty(hl.dialog, "ui") -- segno della nota sul passo
+    end
+    if hl.showHighlightPrompt then
+        hl:showHighlightPrompt(segna)
+    else
+        -- KOReader senza showHighlightPrompt: come faceva allora «Aggiungi nota»
+        if hl.highlight_dialog then UIManager:close(hl.highlight_dialog) hl.highlight_dialog = nil end
+        local i = hl:saveHighlight(true)
+        hl:clear()
+        segna(i)
+    end
 end
 
 --- Titolo del capitolo di una posizione (indice del libro), o nil.
@@ -824,7 +965,7 @@ function Parergon:mostraTemi()
     end
     if struttura.n == 0 then
         UIManager:show(InfoMessage:new{
-            text = _("No annotation has a theme.\n\nTo give a passage a theme, write #theme in the note of its highlight (sub-themes: #theme/sub-theme)."),
+            text = _("No annotation has a theme.\n\nTo give a passage a theme, select it and choose «Add theme», or write #theme in the note of its highlight (sub-themes: #theme/sub-theme)."),
         })
         return
     end

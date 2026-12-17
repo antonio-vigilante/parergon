@@ -104,3 +104,20 @@ annotazioni senza tema e la nota di lettura nel frontespizio. Produce anche
   una copia con le sole voci dell'indice personale, anche senza evidenziazioni.
 - **Test:** `test/esegui_fase5.lua` (122 verifiche), `test/simula_koreader.lua`
   (pulsante, finestra, elenco, vai, rimuovi), epubcheck 11/11.
+
+## Aggiungi tema dalla selezione (17/12/2026)
+- **Pulsante** *Add theme* / *Aggiungi tema* nel menu della selezione, dopo *Indice
+  personale* (`04b_parergon_theme`), solo negli EPUB. Riprende il funzionamento della
+  patch utente «Indice tematico» (pulsante *Tema…*), che non serve più.
+- **Schermata** a tutto schermo: *Nuovo tema…* in alto, poi i temi già usati nel libro
+  (`Parergon:temiUsati`, letti con `note.analizza`), scritti come nella nota (`#viaggio/selva`),
+  in ordine alfabetico senza distinguere le maiuscole, col numero di passi.
+- **Tema nuovo.** `note.temaDaTesto`: toglie i `#`, gli spazi diventano trattini («storia
+  antica» → `#storia-antica`), la punteggiatura finale si toglie come nelle note.
+- **Salvataggio.** `showHighlightPrompt` (come *Aggiungi nota*, con la richiesta di stile o
+  colore se attiva); senza, `saveHighlight(true)`. `#tema` va in testa alla nota, seguito
+  da un a capo se c'era già una nota. Evento `AnnotationsModified` con gli stessi conteggi
+  di ReaderBookmark (evidenziazione → nota).
+- **Copia annotata.** Nessuna evidenziazione: un avviso chiede di aggiungere il tema
+  nell'originale, perché le annotazioni della copia si perdono quando la si aggiorna.
+- **Test:** `test/simula_koreader.lua` (elenco dei temi, tema esistente, tema nuovo, copia).

@@ -79,6 +79,19 @@ function M.separaPunteggiatura(grezzo)
 end
 
 --[[--
+Tema scritto dal lettore nella finestra «New theme»: senza «#», con i trattini al posto
+degli spazi («arte greca» → «arte-greca», che nell'indice si legge «arte greca»), senza
+la punteggiatura finale. nil se non resta nulla.
+]]
+function M.temaDaTesto(s)
+    if type(s) ~= "string" then return nil end
+    s = s:gsub("#", ""):gsub("^%s+", ""):gsub("%s+$", ""):gsub("%s+", "-")
+    if s == "" then return nil end
+    local temi = M.analizza({ note = "#" .. s }).temi
+    return temi[1]
+end
+
+--[[--
 Analizza la nota di un'annotazione.
 
   #tema      (attaccato)   — tema dell'indice tematico; non va mai nel testo del libro

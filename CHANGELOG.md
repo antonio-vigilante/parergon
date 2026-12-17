@@ -1,10 +1,14 @@
 # Changelog
 
-## Unreleased
+## 1.2.0 — 2026-12-17
 
 - **Themes while reading.** *Tools → Parergon → Themes* lists the `#themes` of the open
   book; tap a theme to see its sub-themes and passages, tap a passage to go there (*Back*
   returns). It no longer depends on the user patch «Indice tematico».
+- **Add theme from the selection.** Select a passage and choose *Add theme*: a screen
+  lists the themes already used in the book (with the number of passages) and *New
+  theme…*. Parergon saves the highlight and puts `#theme` at the start of its note, as the
+  user patch did. In an annotated copy it asks you to add the theme in the original.
 
 ## 1.1.0 — 2026-12-05
 

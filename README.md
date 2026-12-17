@@ -122,6 +122,12 @@ This passage picks up the first chapter.
 - Each entry shows the first line of your comment (or the start of the passage), the
   passage and its chapter. Annotations without a theme are not in the thematic index.
 
+The quickest way to give a passage a theme is to select it and choose **Add theme**: a
+screen lists the themes already used in the book, with the number of passages for each,
+and *New theme…* to write a new one ("greek art" becomes `#greek-art`). Parergon saves the
+highlight and puts the theme at the start of its note. To see the themes while reading,
+use *Tools → Parergon → Themes*.
+
 You can sort the themes alphabetically or in book order. The book's table of contents
 lists the themes and, if you want, the sub-themes too (option *Sub-themes in the table of
 contents*).

@@ -41,6 +41,7 @@ modulo("ui/widget/inputdialog", Widget:extend{
     getInputText = function(self) return self.input end,
     onShowKeyboard = function() end,
 })
+modulo("ui/event", { new = function(_, nome, args) return { nome = nome, args = args } end })
 modulo("ui/widget/textviewer", Widget:extend{ tipo = "TextViewer" })
 modulo("ui/widget/menu", Widget:extend{
     tipo = "Menu",
@@ -49,6 +50,7 @@ modulo("ui/widget/menu", Widget:extend{
 modulo("ui/uimanager", {
     show = function(_, w) mostrati[#mostrati + 1] = w end,
     close = function() end,
+    setDirty = function() end,
     forceRePaint = function() end,
     nextTick = function(_, f) f() end,
 })
@@ -93,7 +95,9 @@ local menu_items = {}
 local aperto, salto
 local pulsanti_selezione = {}
 local trovati = {} -- risultati della ricerca di crengine (finti), per testo cercato
+local eventi = {} -- eventi inviati dal plugin (ui:handleEvent)
 local ui = {
+    handleEvent = function(_, e) eventi[#eventi + 1] = e end,
     rolling = { onGotoXPointer = function(_, xp) salto = xp end },
     link = { addCurrentLocationToStack = function() end },
     toc = { getTocTitleByPage = function(_, xp) return xp:find("DocFragment[4]", 1, true) and "Capitolo secondo" or "Capitolo primo" end },
@@ -485,4 +489,62 @@ do
     assert(mostrati[#mostrati].text:find("Nessuna annotazione ha un tema", 1, true), "avviso senza temi")
     ui.annotation = { annotations = prove }
     print("temi dal menu: ok")
+end
+
+-- «Aggiungi tema» dalla selezione: temi già usati, tema nuovo, nota dell'evidenziazione
+do
+    local C1t = "/body/DocFragment[3]/body/section[1]/"
+    local crea = pulsanti_selezione["04b_parergon_theme"]
+    assert(crea, "pulsante «Add theme» non aggiunto al menu della selezione")
+    ui.annotation = { annotations = {
+        { drawer = "lighten", text = "a", pos0 = C1t .. "p[1]/text()[1].1", pos1 = C1t .. "p[1]/text()[1].2", note = "#viaggio/selva e #Lettura" },
+        { drawer = "lighten", text = "b", pos0 = C1t .. "p[2]/text()[1].1", pos1 = C1t .. "p[2]/text()[1].2", note = "#arte-greca, poi #Lettura" },
+    } }
+    --- Selezione finta: showHighlightPrompt salva l'evidenziazione come fa KOReader.
+    local function seleziona(nota_esistente)
+        local hl = { dialog = {} }
+        function hl.showHighlightPrompt(_, cb)
+            local l = ui.annotation.annotations
+            l[#l + 1] = { drawer = "lighten", text = "nuovo", note = nota_esistente,
+                pos0 = C1t .. "p[3]/text()[1].1", pos1 = C1t .. "p[3]/text()[1].9" }
+            cb(#l)
+        end
+        local b = crea(hl)
+        assert(b.text == "Aggiungi tema" and b.show_in_highlight_dialog_func(), "pulsante del tema")
+        mostrati = {}
+        b.callback()
+        return mostrati[#mostrati]
+    end
+    local scelta = seleziona()
+    assert(scelta.tipo == "Menu" and scelta.title == "Aggiungi tema", "schermata dei temi")
+    local t = scelta.item_table
+    assert(#t == 4 and t[1].text == "Nuovo tema…", "prima la voce del tema nuovo")
+    assert(t[2].text == "#arte-greca" and t[3].text == "#Lettura" and t[3].mandatory == "2"
+        and t[4].text == "#viaggio/selva", "temi già usati, in ordine alfabetico, col numero di passi")
+    eventi = {}
+    t[3].callback()
+    local nuova = ui.annotation.annotations[3]
+    assert(nuova.note == "#Lettura", "tema nella nota: " .. tostring(nuova.note))
+    assert(eventi[1].nome == "AnnotationsModified" and eventi[1].args.nb_notes_added == 1
+        and eventi[1].args.nb_highlights_added == -1, "evento di KOReader per la nota aggiunta")
+    -- tema nuovo, scritto con spazi e cancelletto
+    ui.annotation.annotations[3] = nil
+    scelta = seleziona("commento")
+    scelta.item_table[1].callback()
+    local d = mostrati[#mostrati]
+    assert(d.tipo == "InputDialog" and d.title == "Nuovo tema", "finestra del tema nuovo")
+    d.input = "  #storia antica. "
+    d.buttons[1][2].callback()
+    assert(ui.annotation.annotations[3].note == "#storia-antica\ncommento", "tema nuovo in testa alla nota: "
+        .. tostring(ui.annotation.annotations[3].note))
+    -- nella copia: avviso, nessuna evidenziazione
+    ui.annotation.annotations[3] = nil
+    ui.document.file = "test/uscita/Simulazione (annotated).epub"
+    local hl = { showHighlightPrompt = function() error("non deve salvare") end }
+    mostrati = {}
+    crea(hl).callback()
+    assert(mostrati[#mostrati].text:find("Aggiungi il tema nel libro originale", 1, true), "avviso nella copia")
+    ui.document.file = libro
+    ui.annotation = { annotations = prove }
+    print("aggiungi tema dalla selezione: ok")
 end

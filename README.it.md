@@ -124,6 +124,12 @@ Il passo che riprende il primo capitolo.
 - Ogni voce mostra la prima riga del commento (oppure l'inizio del passo), il passo e il
   capitolo. Le annotazioni senza tema non entrano nell'indice tematico.
 
+Il modo più rapido per dare un tema a un passo è selezionarlo e scegliere **Aggiungi
+tema**: una schermata elenca i temi già usati nel libro, ciascuno col numero di passi, e
+*Nuovo tema…* per scriverne uno nuovo («arte greca» diventa `#arte-greca`). Parergon salva
+l'evidenziazione e mette il tema in testa alla sua nota. Per vedere i temi mentre leggi c'è
+*Strumenti → Parergon → Temi*.
+
 Puoi ordinare i temi alfabeticamente o nell'ordine del libro. Nell'indice del libro
 compaiono i temi e, se vuoi, anche i sotto-temi (opzione *Sotto-temi nell'indice del
 libro*).
